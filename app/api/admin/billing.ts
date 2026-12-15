@@ -142,7 +142,39 @@ export async function sendReceiptEmail(supabase: any, inv: any) {
 // Mark paid: income transaction + automatic receipt + recurring roll-forward.
 // Idempotent: an already-paid invoice never double-logs or double-receipts.
 export async function markInvoicePaid(supabase: any, inv: any, paymentMethodRaw: any) {
-  if (inv.status === "paid") return { ok: true, invoice: inv, alreadyPaid: true };
+  if (inv.status === "paid") {
+    // Idempotent, but self-healing: a paid invoice whose transaction was
+    // deleted (pre-integrity bug) gets its income row recreated, without
+    // re-rolling the recurring cycle or resending a receipt already sent.
+    let existing = null;
+    if (inv.transaction_id) {
+      const { data } = await supabase.from("transactions").select("*").eq("id", inv.transaction_id).maybeSingle();
+      existing = data;
+    }
+    if (existing) {
+      if (existing.type !== "income" || Math.abs((Number(existing.amount)||0) - (Number(inv.total)||0)) > 0.005) {
+        await supabase.from("transactions").update({ type: "income", amount: Number(inv.total)||0, updated_at: new Date().toISOString() }).eq("id", existing.id);
+      }
+      return { ok: true, invoice: inv, alreadyPaid: true };
+    }
+    const payment_method = inv.payment_method || (METHODS.includes(paymentMethodRaw) ? paymentMethodRaw : "Interac e-Transfer");
+    const { data: tx, error: txError } = await supabase.from("transactions").insert({
+      type: "income", category: inv.recurring_id ? "Website plan" : "Other",
+      description: `Invoice ${inv.invoice_number}${inv.description ? ` — ${inv.description}` : ""}`.slice(0, 300),
+      amount: Number(inv.total) || 0,
+      date: inv.paid_at ? String(inv.paid_at).slice(0, 10) : today(),
+      client_name: inv.client_name || null, lead_id: inv.lead_id || null,
+      payment_method, recurring: Boolean(inv.recurring_id),
+      notes: "Recreated by mark-paid repair (paid invoice had no transaction).",
+    }).select().single();
+    if (txError) return { error: txError.message };
+    const { data: fixed, error } = await supabase.from("invoices")
+      .update({ transaction_id: tx.id, payment_method, updated_at: new Date().toISOString() })
+      .eq("id", inv.id).select().single();
+    if (error) { await supabase.from("transactions").delete().eq("id", tx.id); return { error: error.message }; }
+    return { ok: true, invoice: fixed, transaction: tx, alreadyPaid: true, repaired: true,
+      receiptSent: Boolean(inv.receipt_sent_at), receiptError: null };
+  }
   if (inv.status === "void") return { error: "This invoice is void — create a new one instead." };
   const payment_method = METHODS.includes(paymentMethodRaw) ? paymentMethodRaw : "Interac e-Transfer";
   const now = new Date().toISOString();
@@ -165,7 +197,11 @@ export async function markInvoicePaid(supabase: any, inv: any, paymentMethodRaw:
     status: "paid", paid_at: now, payment_method,
     transaction_id: tx.id, updated_at: now,
   }).eq("id", inv.id).select().single();
-  if (error) return { error: error.message };
+  if (error) {
+    // Roll back the income row so a failed mark-paid leaves no orphan.
+    await supabase.from("transactions").delete().eq("id", tx.id);
+    return { error: error.message };
+  }
 
   if (inv.recurring_id) {
     const { data: rec } = await supabase.from("recurring_payments")
