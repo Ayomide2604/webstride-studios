@@ -271,3 +271,52 @@ Setup:
     (same admin auth). Composer + invoice/receipt sends store the
     body text; older rows show subject/recipient/date with a
     "body not stored" note. Fail-soft before the SQL runs.
+12. Editing payments: no SQL needed. **✏️ Edit** on a recurring
+    payment edits client/email/description/amount/GST/next due/
+    active-paused/notes/lead (future cycles only). Bookkeeping
+    transactions edit type/category/amount/date/client/method/
+    recurring/notes/lead. Invoices: draft/sent (incl. overdue) edit
+    client/email/description/line items/GST/issue+due dates/notes/
+    lead — resend after editing a sent invoice; **paid invoices are
+    locked** except notes + payment method (method syncs to the
+    linked transaction), void invoices notes only. APIs validate
+    server-side (`PATCH /api/admin/recurring|invoices|transactions`).
+13. Stripe pause/resume sync (**sandbox/test first**, live not yet
+    verified): run `supabase/recurring-stripe.sql` once (adds
+    `stripe_subscription_id`, `stripe_customer_id`,
+    `status` active/paused/cancelled to `recurring_payments`; legacy
+    `active` flag stays in sync). In Vercel env set
+    `STRIPE_SECRET_KEY=sk_test_…` and `STRIPE_WEBHOOK_SECRET=whsec_…`
+    (test-mode values; no keys in code). The dashboard then shows a
+    **🧪 Stripe Sandbox** banner. **Test flow:** in Stripe test mode
+    create a customer + subscription (e.g. $49/mo test price, card
+    `4242 4242 4242 4242`), copy its `sub_…`/`cus_…` into the
+    recurring payment via **✏️ Edit**, add the webhook endpoint
+    `https://www.webstridestudios.ca/api/stripe/webhook` in Stripe
+    test mode (events `customer.subscription.updated/deleted/
+    paused/resumed`), redeploy, then **⏸ Pause / ▶️ Resume** in the
+    dashboard — it calls Stripe server-side (`pause_collection`
+    void / clear) and the webhook syncs status back if changed in
+    Stripe directly. Without a linked subscription or key, Pause/
+    Resume is local-only and says "not linked to Stripe yet".
+    Webhook signatures are verified and events whose livemode
+    doesn't match the key (test vs live) are ignored — **never mix
+    test and live keys/ids**; switching to live later means
+    replacing both keys and every `sub_`/`cus_` id together.
+14. Bookkeeping integrity: run `supabase/bookkeeping-integrity.sql`
+    once (unique invoice↔transaction link + atomic cascade RPCs;
+    API falls back to sequential steps until then). A paid invoice
+    and its income transaction are one record: deleting the
+    transaction reverts the invoice to sent/overdue (paid date,
+    method and receipt record cleared, recurring cycle rolled
+    back); deleting/voiding a paid invoice deletes the linked
+    income. Confirm dialogs warn first. Editing a linked
+    transaction's amount, or a paid invoice's corrected total,
+    syncs the other side. Recurring delete keeps and unlinks past
+    invoices/transactions; lead delete keeps client names and
+    nulls lead links. `email_log` history is never deleted. The
+    Bookkeeping tab shows a reconciliation banner (paid total vs
+    linked income, orphan paid invoices, amount mismatches,
+    orphan invoice income) with one-click repairs — recreate
+    transaction, revert invoice, sync amount, link/unlink/delete.
+    Income summaries come from transactions only.
