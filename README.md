@@ -18,9 +18,12 @@ Hero preview switches Trades / Salon & barber / Clinic & care examples,
 each with its own logo lockup and photo.
 Pricing: Starter $49/month, Growth $99/month (most popular), Pro
 $149/month, or $499 flat fee — edit in `app/page.tsx` if prices change.
-Contact form opens a pre-filled email to webstridestudios@gmail.com (or copies
-the details). Phone shown: 437-685-5676. Light/dark choice persists in
-localStorage; dark mode is a softer deep purple.
+Contact form posts to `/api/contact`, which saves the lead in Supabase
+and emails an alert to webstridestudios@gmail.com via Resend (plus an
+auto-reply to the client); if the API fails it falls back to a
+pre-filled email / copy-details. See "Contact form backend" below for
+the one-time setup. Phone shown: 437-685-5676. Light/dark choice
+persists in localStorage; dark mode is a softer deep purple.
 
 ## Run it on your computer
 1. Install Node.js 18+ from nodejs.org
@@ -45,7 +48,9 @@ Your GitHub username: **ayomide2604**. Suggested repo name: **webstride-studios*
 3. Go to vercel.com, sign in with GitHub, and click **Add New → Project**.
 4. Import the `webstride-studios` repo. Vercel auto-detects the framework
    preset **Next.js** — leave the build settings as they are.
-   **No environment variables are needed.**
+   Add the environment variables from "Contact form backend" below
+   (the site deploys without them, but the form needs them to save
+   leads and send email alerts).
 5. Click **Deploy**. In about a minute your site is live at a
    `*.vercel.app` address.
 6. Later, add your own domain in Vercel → Project → Settings → Domains
@@ -59,3 +64,56 @@ Your GitHub username: **ayomide2604**. Suggested repo name: **webstride-studios*
 - Logo: replace `public/assets/img/logo.svg`
 - Silicon theme CSS: `public/assets/css/theme.min.css` (licensed template)
 - Page title/description: `app/layout.tsx`
+
+## Contact form backend (Supabase + Resend, free tiers)
+
+The form saves every enquiry to a Supabase `leads` table and emails you
+an alert via Resend, with an auto-reply to the client. Both services
+have free tiers that are plenty for a new studio (Supabase free:
+500 MB database; Resend free: 3,000 emails/month, 100/day).
+
+One-time setup:
+
+1. **Supabase** — go to supabase.com, sign up (GitHub login works),
+   create a new project (free plan, pick a region near Edmonton, e.g.
+   Canada Central if offered). Save the database password somewhere safe.
+2. In the Supabase dashboard open **SQL Editor → New query**, paste the
+   contents of `supabase/leads.sql` from this repo, and click **Run**.
+   This creates the `leads` table with Row Level Security on and no
+   public access — only the server can write to it.
+3. In Supabase go to **Project Settings → API** and copy:
+   - **Project URL** → this is `SUPABASE_URL`
+   - **service_role key** (under Project API keys) → this is
+     `SUPABASE_SERVICE_ROLE_KEY`. This key is secret: server only,
+     never put it in browser code or commit it to GitHub.
+4. **Resend** — go to resend.com, sign up with
+   webstridestudios@gmail.com, then **API Keys → Create API Key**
+   (sending access is enough). Copy the key → `RESEND_API_KEY`.
+   Note: until you verify your own domain in Resend, emails send from
+   `onboarding@resend.dev` and Resend only delivers them to the Resend
+   account owner's email — so sign up with webstridestudios@gmail.com
+   and your alerts will arrive. Client auto-replies start working once
+   a domain is verified (Resend → Domains → Add domain, add the DNS
+   records it shows, then set `RESEND_FROM` — see `.env.example`).
+5. **Vercel env vars** — Vercel dashboard → your project → **Settings →
+   Environment Variables**. Add each of these for Production (and
+   Preview if you like):
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `RESEND_API_KEY`
+   - `CONTACT_EMAIL` = `webstridestudios@gmail.com`
+6. **Redeploy** — Vercel → Deployments → ⋯ on the latest → Redeploy
+   (env vars only apply to new deployments), or just push any commit.
+7. **Test** — open the live site, submit the contact form with your
+   own details. You should get: a success message on the form, an
+   alert email at webstridestudios@gmail.com, and a new row in
+   Supabase → Table Editor → `leads` with status `new`.
+
+Local development: copy `.env.example` to `.env.local`, fill in the
+same values, and restart `npm run dev`. `.env.local` is gitignored —
+never commit real keys.
+
+Spam protection built in: a hidden honeypot field plus a basic
+per-IP rate limit (5 submissions / 10 minutes) in
+`app/api/contact/route.ts`. If spam ever becomes a problem, add
+Cloudflare Turnstile or Upstash rate limiting later.
