@@ -191,3 +191,17 @@ Setup:
    Hosting, Other. Expense categories: Software, Domain, Hosting, Ads,
    Transport, Other. Transactions can optionally link to a lead.
    API: `/api/admin/transactions` (same admin auth as leads).
+7. Email composer: **✏️ Write your own** = blank freeform email (own
+   subject + body, send to any address); **↩️ Reply by email** on a lead
+   prefills To + `Re:` subject. Templates: follow-up, quote, welcome,
+   payment reminder, **📣 Outbound prospect (local business)** and
+   **🔁 Outbound follow-up (bump)** — cold outreach with manual
+   name/business/trade/city/mockup-link fields (no lead needed; the
+   mockup line drops out if left blank) and a CASL footer (sender ID,
+   Edmonton address line, reply-"unsubscribe"). Every composer email —
+   freeform or template — sends inside the branded white-logo-on-purple
+   wrapper; there is no plain/no-wrapper mode. Variables
+   `{{name}} {{business}} {{trade}} {{city}} {{mockup_link}}` can also
+   be typed into a freeform email and filled with the Fill variables
+   button. TODO before outbound volume: put a full postal mailing
+   address in the CASL footer in `app/lib/adminTemplates.ts`.
