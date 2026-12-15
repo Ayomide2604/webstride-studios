@@ -214,13 +214,29 @@ export async function PATCH(req: NextRequest) {
 }
 
 // DELETE { id } (or ?id=...) — permanently removes the lead.
-// email_log rows keep their history; their lead_id is set null by FK.
+// Bookkeeping survives: transactions/invoices/recurring keep their
+// client_name (backfilled from the lead if blank) and lead_id is
+// nulled; email_log history is kept. Archiving never touches money.
 export async function DELETE(req: NextRequest) {
   const auth = await requireAdmin(req);
   if (auth.error) return auth.error;
   const body = await req.json().catch(() => ({}));
   const id = (typeof body.id === "string" && body.id) || req.nextUrl.searchParams.get("id") || "";
   if (!id) return NextResponse.json({ ok: false, error: "Missing lead id." }, { status: 400 });
+  const { data: lead } = await auth.supabase.from("leads").select("name,business").eq("id", id).maybeSingle();
+  if (lead) {
+    const fallback = lead.business || lead.name || null;
+    for (const table of ["transactions", "invoices", "recurring_payments"]) {
+      const { data: rows } = await auth.supabase.from(table)
+        .select("id,client_name").eq("lead_id", id);
+      for (const row of rows || []) {
+        await auth.supabase.from(table).update({
+          lead_id: null, client_name: row.client_name || fallback,
+        }).eq("id", row.id);
+      }
+    }
+    await auth.supabase.from("email_log").update({ lead_id: null }).eq("lead_id", id);
+  }
   const { data, error } = await auth.supabase.from("leads").delete().eq("id", id).select("id");
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   if (!data?.length) return NextResponse.json({ ok: false, error: "Lead not found." }, { status: 404 });
