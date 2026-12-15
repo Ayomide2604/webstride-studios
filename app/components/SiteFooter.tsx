@@ -83,9 +83,9 @@ export default function SiteFooter() {
             <h3 className="footer-heading">Contact</h3>
             <ul className="footer-links footer-contact">
               <li>
-                <a href="mailto:webstridestudios@gmail.com">
+                <a href="mailto:info@webstridestudios.ca">
                   <i className="bx bx-envelope" aria-hidden="true"></i>
-                  webstridestudios@gmail.com
+                  info@webstridestudios.ca
                 </a>
               </li>
               <li>
