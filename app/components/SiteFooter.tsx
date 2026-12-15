@@ -1,18 +1,19 @@
 import AdminLink from "./AdminLink";
 const explore = [
-  ["bx-layout", "Services", "/#services"],
-  ["bx-list-check", "Process", "/#process"],
-  ["bx-purchase-tag", "Pricing", "/#pricing"],
+  ["bx-home", "Home", "/"],
+  ["bx-layout", "Services", "/services"],
+  ["bx-purchase-tag", "Pricing", "/pricing"],
+  ["bx-briefcase", "Work", "/work"],
+  ["bx-user", "About", "/about"],
   ["bx-news", "Blog", "/blog"],
-  ["bx-help-circle", "FAQ", "/#faq"],
-  ["bx-envelope", "Contact", "/#contact"],
+  ["bx-envelope", "Contact", "/contact"],
 ] as const;
 
 const plans = [
-  ["bx-rocket", "Starter — $49/mo", "/#pricing"],
-  ["bx-trending-up", "Growth — $99/mo", "/#pricing"],
-  ["bx-badge-check", "Pro — $149/mo", "/#pricing"],
-  ["bx-wallet", "Flat fee — $499", "/#pricing"],
+  ["bx-rocket", "Starter — $49/mo", "/pricing"],
+  ["bx-trending-up", "Growth — $99/mo", "/pricing"],
+  ["bx-badge-check", "Pro — $149/mo", "/pricing"],
+  ["bx-wallet", "Flat fee — $499", "/pricing"],
 ] as const;
 
 // TODO: replace "#" with the real profile URLs once the accounts exist.
@@ -109,7 +110,7 @@ export default function SiteFooter() {
                 </span>
               </li>
             </ul>
-            <a href="/#contact" className="btn btn-primary btn-sm mt-2">
+            <a href="/contact" className="btn btn-primary btn-sm mt-2">
               <i className="bx bx-rocket me-1" aria-hidden="true"></i>
               Get a free quote
             </a>

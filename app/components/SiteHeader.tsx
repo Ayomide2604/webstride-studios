@@ -3,15 +3,18 @@ import { useEffect, useState } from "react";
 import AdminLink from "./AdminLink";
 
 const links = [
-  ["Services", "/#services"],
-  ["Process", "/#process"],
-  ["Pricing", "/#pricing"],
+  ["Home", "/"],
+  ["Services", "/services"],
+  ["Pricing", "/pricing"],
+  ["Work", "/work"],
+  ["About", "/about"],
   ["Blog", "/blog"],
-  ["FAQ", "/#faq"],
-  ["Contact", "/#contact"],
+  ["Contact", "/contact"],
 ] as const;
+export type SitePage = "home" | "services" | "pricing" | "work" | "about" | "blog" | "contact";
+const pageLabel: Record<SitePage, string> = { home: "Home", services: "Services", pricing: "Pricing", work: "Work", about: "About", blog: "Blog", contact: "Contact" };
 
-export default function SiteHeader({ active }: { active?: "blog" }) {
+export default function SiteHeader({ active }: { active?: SitePage }) {
   const [dark, setDark] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
@@ -67,8 +70,8 @@ export default function SiteHeader({ active }: { active?: "blog" }) {
               <li className="nav-item" key={label}>
                 <a
                   href={href}
-                  className={`nav-link${active === "blog" && label === "Blog" ? " active fw-bold text-primary" : ""}`}
-                  aria-current={active === "blog" && label === "Blog" ? "page" : undefined}
+                  className={`nav-link${active && pageLabel[active] === label ? " active fw-bold text-primary" : ""}`}
+                  aria-current={active && pageLabel[active] === label ? "page" : undefined}
                   onClick={() => setNavOpen(false)}
                 >
                   {label}
@@ -77,7 +80,7 @@ export default function SiteHeader({ active }: { active?: "blog" }) {
             ))}
             <li className="nav-item"><AdminLink /></li>
           </ul>
-          <a href="/#contact" className="btn btn-primary btn-sm fs-sm rounded d-none d-lg-inline-flex">
+          <a href="/contact" className="btn btn-primary btn-sm fs-sm rounded d-none d-lg-inline-flex">
             <i className="bx bx-rocket fs-5 lh-1 me-1" aria-hidden="true"></i>&nbsp;Start your website
           </a>
         </nav>
