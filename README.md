@@ -205,3 +205,25 @@ Setup:
    be typed into a freeform email and filled with the Fill variables
    button. TODO before outbound volume: put a full postal mailing
    address in the CASL footer in `app/lib/adminTemplates.ts`.
+8. Invoices, receipts + recurring payments: run `supabase/invoices.sql`
+   once in the SQL Editor (creates `invoices` + `recurring_payments`,
+   RLS on, no public access). In the 🧾 Bookkeeping tab:
+   - **Recurring monthly payments**: add a client on a plan
+     ($49 Starter / $99 Growth / $149 Pro presets, or any amount),
+     next due date, optional GST. Overdue ones highlight red.
+     **✅ Mark paid + send receipt** (once payment is confirmed, e.g.
+     Interac e-Transfer received) auto-creates that cycle's invoice,
+     logs the income transaction, **emails the client a branded
+     receipt automatically**, and rolls the next due date +1 month.
+   - **Invoices**: create with line items, due date, GST 0% (default)
+     or 5% preset; numbers auto-generate as `WS-YYYY-001`.
+     **Create + email invoice** sends the branded invoice (payment
+     instructions: Interac e-Transfer to info@webstridestudios.ca).
+     Statuses: draft → sent → paid (overdue auto-shows past due date),
+     or void/delete (paid invoices are kept for records).
+     **Mark paid** logs income + auto-sends the receipt; receipts can
+     be resent. Summary cards show unpaid/overdue totals and
+     recurring revenue per month.
+   - APIs: `/api/admin/invoices`, `/api/admin/recurring` (same admin
+     auth). Payment confirmation is manual — no Stripe yet; a client
+     email is required for invoice/receipt delivery.
