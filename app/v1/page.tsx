@@ -1,0 +1,220 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabaseBrowser } from "../lib/supabaseBrowser";
+import { adminTemplates, fillTemplate, leadStatuses } from "../lib/adminTemplates";
+
+type Lead = any;
+const statusColors: Record<string, string> = {
+  new: "#7570f5", contacted: "#f59e0b", quote_sent: "#0ea5e9", won: "#16a34a", lost: "#9ca3af",
+};
+const card: React.CSSProperties = { background: "#fff", borderRadius: 18, padding: 22, boxShadow: "0 6px 24px rgba(23,20,46,.07)" };
+const input: React.CSSProperties = { width: "100%", padding: "11px 14px", borderRadius: 12, border: "1px solid #e6e4f5", fontSize: 15, boxSizing: "border-box", background: "#fff", color: "#17142e" };
+const btn: React.CSSProperties = { background: "#7570f5", color: "#fff", border: 0, borderRadius: 999, padding: "11px 22px", fontWeight: 700, cursor: "pointer", fontSize: 15 };
+
+export default function Dashboard() {
+  const router = useRouter();
+  const [token, setToken] = useState("");
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [log, setLog] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [planFilter, setPlanFilter] = useState("all");
+  const [selected, setSelected] = useState<Lead | null>(null);
+  const [notes, setNotes] = useState("");
+  const [msg, setMsg] = useState("");
+  // compose
+  const [templateId, setTemplateId] = useState("follow-up");
+  const [to, setTo] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [newStatus, setNewStatus] = useState("");
+  const [preview, setPreview] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function api(path: string, opts: RequestInit = {}, tok = token) {
+    const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) } });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401) { router.push("/v1/login"); throw new Error("unauthorized"); }
+    if (!r.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  useEffect(() => {
+    (async () => {
+      const sb = supabaseBrowser();
+      if (!sb) { setMsg("Admin not configured: missing NEXT_PUBLIC_SUPABASE_URL / ANON_KEY."); return; }
+      const { data } = await sb.auth.getSession();
+      if (!data.session) { router.push("/v1/login"); return; }
+      setToken(data.session.access_token);
+      try {
+        const d = await api("/api/admin/leads", {}, data.session.access_token);
+        setLeads(d.leads); setLog(d.emailLog);
+      } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const stats = useMemo(() => {
+    const weekAgo = Date.now() - 7 * 864e5;
+    return {
+      total: leads.length,
+      new: leads.filter((l) => l.status === "new").length,
+      week: leads.filter((l) => new Date(l.created_at).getTime() > weekAgo).length,
+      pipeline: leads.filter((l) => !["won", "lost"].includes(l.status)).reduce((s, l) => s + (Number(l.estimate) || 0), 0),
+      won: leads.filter((l) => l.status === "won").length,
+    };
+  }, [leads]);
+
+  const plans = useMemo(() => Array.from(new Set(leads.map((l) => l.plan).filter(Boolean))), [leads]);
+  const filtered = leads.filter((l) =>
+    (statusFilter === "all" || l.status === statusFilter) &&
+    (planFilter === "all" || l.plan === planFilter) &&
+    (`${l.name} ${l.business} ${l.email}`.toLowerCase().includes(search.toLowerCase()))
+  );
+
+  function pickLead(l: Lead) {
+    setSelected(l); setNotes(l.notes || ""); setTo(l.email);
+    applyTemplate(templateId, l);
+  }
+  function applyTemplate(id: string, l: Lead | null = selected) {
+    setTemplateId(id);
+    const t = adminTemplates.find((x) => x.id === id)!;
+    const vars = { name: l?.name, business: l?.business, plan: l?.plan, estimate: l?.estimate ? `$${l.estimate}` : undefined };
+    setSubject(fillTemplate(t.subject, vars));
+    setBody(fillTemplate(t.body, vars));
+    setPreview("");
+  }
+  async function updateLead(patch: any) {
+    if (!selected) return;
+    const d = await api("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id: selected.id, ...patch }) });
+    setLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
+    setSelected(d.lead); setMsg("Saved ✓");
+  }
+  async function doPreview() {
+    const d = await api("/api/admin/preview", { method: "POST", body: JSON.stringify({ subject, body }) });
+    setPreview(d.html);
+  }
+  async function send() {
+    setSending(true); setMsg("");
+    try {
+      await api("/api/admin/send-email", { method: "POST", body: JSON.stringify({ to, subject, body, template: templateId, leadId: selected?.id || null, newStatus: newStatus || undefined }) });
+      setMsg(`Email sent to ${to} ✓`);
+      const d = await api("/api/admin/leads");
+      setLeads(d.leads); setLog(d.emailLog);
+    } catch (e: any) { setMsg(e.message); }
+    setSending(false);
+  }
+  async function signOut() {
+    await supabaseBrowser()?.auth.signOut();
+    router.push("/v1/login");
+  }
+
+  return (
+    <main style={{ minHeight: "100vh", background: "#f4f3fb", fontFamily: "-apple-system,'Segoe UI',Roboto,Arial,sans-serif", color: "#17142e", padding: "28px 18px 60px" }}>
+      <div style={{ maxWidth: 1180, margin: "0 auto" }}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+          <div>
+            <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0 }}>📊 Webstride dashboard</h1>
+            <p style={{ color: "#7a7794", margin: "4px 0 0" }}>Leads, pipeline and client emails — hi Michael 👋</p>
+          </div>
+          <button onClick={signOut} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Sign out</button>
+        </header>
+
+        {msg ? <div style={{ ...card, padding: "14px 20px", marginBottom: 18, color: "#5a55d6", fontWeight: 600 }}>{msg}</div> : null}
+
+        <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, marginBottom: 22 }}>
+          {[["👥 Total leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won]].map(([label, v]) => (
+            <div key={label as string} style={card}>
+              <div style={{ color: "#7a7794", fontSize: 13, fontWeight: 700 }}>{label}</div>
+              <div style={{ fontSize: 30, fontWeight: 800, marginTop: 4 }}>{v}</div>
+            </div>
+          ))}
+        </section>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 18, alignItems: "start" }}>
+          {/* Leads */}
+          <section style={card}>
+            <h2 style={{ margin: "0 0 16px", fontSize: 19 }}>Leads</h2>
+            <input placeholder="🔎 Search name, business, email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...input, marginBottom: 10 }} />
+            <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={input}>
+                <option value="all">All statuses</option>
+                {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={input}>
+                <option value="all">All plans</option>
+                {plans.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            {filtered.length === 0 ? <p style={{ color: "#7a7794" }}>No leads match.</p> : filtered.map((l) => (
+              <button key={l.id} onClick={() => pickLead(l)} style={{ display: "block", width: "100%", textAlign: "left", background: selected?.id === l.id ? "#eceaff" : "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10, cursor: "pointer" }}>
+                <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
+                <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>
+                <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}</div>
+              </button>
+            ))}
+          </section>
+
+          {/* Detail + compose */}
+          <section style={{ display: "grid", gap: 18 }}>
+            {selected ? (
+              <div style={card}>
+                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}</h2>
+                <p style={{ color: "#3d3a52", lineHeight: 1.7, margin: "0 0 14px", fontSize: 15 }}>
+                  👤 {selected.name}<br />✉️ {selected.email}{selected.phone ? <><br />📞 {selected.phone}</> : null}
+                  <br />📦 {selected.plan || "—"}{selected.estimate ? ` · Est. $${selected.estimate}` : ""}
+                  {selected.extras?.length ? <><br />✨ {selected.extras.join(", ")}</> : null}
+                </p>
+                {selected.message ? <div style={{ background: "#f5f4ff", borderRadius: 14, padding: "14px 16px", marginBottom: 16, whiteSpace: "pre-line", fontSize: 15, lineHeight: 1.6 }}>{selected.message}</div> : null}
+                <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>STATUS</label>
+                <select value={selected.status} onChange={(e) => updateLead({ status: e.target.value })} style={{ ...input, margin: "6px 0 14px" }}>
+                  {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>NOTES</label>
+                <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} style={{ ...input, margin: "6px 0 12px", resize: "vertical" }} placeholder="Private notes…" />
+                <button onClick={() => updateLead({ notes })} style={btn}>Save notes</button>
+              </div>
+            ) : (
+              <div style={card}><p style={{ color: "#7a7794", margin: 0 }}>👈 Pick a lead to see details, or compose an email below.</p></div>
+            )}
+
+            <div style={card}>
+              <h2 style={{ margin: "0 0 16px", fontSize: 19 }}>✉️ Send templated email</h2>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+                {adminTemplates.map((t) => (
+                  <button key={t.id} onClick={() => applyTemplate(t.id)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: templateId === t.id ? "#7570f5" : "#fff", color: templateId === t.id ? "#fff" : "#5a55d6" }}>
+                    {t.icon} {t.label}
+                  </button>
+                ))}
+              </div>
+              <input placeholder="To (email)" value={to} onChange={(e) => setTo(e.target.value)} style={{ ...input, marginBottom: 10 }} />
+              <input placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} style={{ ...input, marginBottom: 10 }} />
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} style={{ ...input, resize: "vertical", marginBottom: 12 }} />
+              <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ ...input, marginBottom: 16 }}>
+                <option value="">Keep lead status unchanged</option>
+                {leadStatuses.map((s) => <option key={s} value={s}>After sending, mark lead: {s}</option>)}
+              </select>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <button onClick={doPreview} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>👁 Preview</button>
+                <button onClick={send} disabled={sending} style={btn}>{sending ? "Sending…" : "Send email →"}</button>
+              </div>
+              {preview ? <iframe title="Email preview" srcDoc={preview} style={{ width: "100%", height: 560, border: "1px solid #e6e4f5", borderRadius: 14, marginTop: 16, background: "#f4f3fb" }} /> : null}
+            </div>
+
+            {log.length ? (
+              <div style={card}>
+                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>📬 Recently sent</h2>
+                {log.slice(0, 8).map((e) => (
+                  <p key={e.id} style={{ margin: "0 0 8px", fontSize: 14, color: "#3d3a52" }}>
+                    <strong>{e.subject}</strong><br /><span style={{ color: "#7a7794" }}>{e.to_email} · {e.template} · {new Date(e.created_at).toLocaleString()}</span>
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
+    </main>
+  );
+}
