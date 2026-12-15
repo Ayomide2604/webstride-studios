@@ -380,7 +380,7 @@ export default function Home() {
               </span>
               <h2 className="h1 pb-2">Local, personal, and easy to work with</h2>
               <p className="text-body-secondary">
-                I&apos;m Michael Olowu, the founder of Webstride Studios here in Edmonton. I work
+                I&apos;m Michael, the founder of Webstride Studios here in Edmonton. I work
                 directly with local business owners — no account managers, no jargon. You
                 tell me about your business, I design and build your site, and I keep it
                 updated so you can focus on your customers.
@@ -594,7 +594,7 @@ export default function Home() {
                   </a>
                 </p>
                 <p className="mb-2"><i className="bx bx-map-pin me-2"></i>Edmonton, Alberta</p>
-                <p className="mb-2"><i className="bx bx-user me-2"></i>Michael Olowu, founder</p>
+                <p className="mb-2"><i className="bx bx-user me-2"></i>Michael, founder</p>
                 <p className="mb-0"><i className="bx bx-time me-2"></i>Replies within 1 business day</p>
               </div>
               <div className="col-lg-7 p-4 p-lg-5">

@@ -9,8 +9,8 @@ export const metadata: Metadata = {
   title: "Webstride Studios — Websites for Edmonton Local Businesses",
   description:
     "Webstride Studios builds modern, mobile-friendly websites for Edmonton trades, salons, clinics and local businesses. Plans from $49/month or a $499 flat fee.",
-  authors: [{ name: "Michael Olowu" }],
-  creator: "Michael Olowu, Webstride Studios",
+  authors: [{ name: "Michael" }],
+  creator: "Michael, Webstride Studios",
   openGraph: {
     title: "Webstride Studios — Websites for Edmonton Local Businesses",
     description:
