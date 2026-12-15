@@ -19,6 +19,7 @@ const plans = [
 const socials = [
   ["bxl-instagram", "Webstride Studios on Instagram", "https://www.instagram.com/webstridestudiosca"],
   ["bxl-facebook", "Webstride Studios on Facebook", "https://www.facebook.com/people/WebStride-Studios/61576289017101/"],
+  ["bxl-yelp", "Webstride Studios on Yelp", "#"],
   ["bxl-google", "Webstride Studios on Google", "https://www.google.com/maps/search/Webstride+Studios+Edmonton"],
 ] as const;
 
