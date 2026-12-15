@@ -3,7 +3,7 @@ import Script from "next/script";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import { CtaBand } from "./components/PageHero";
-import { services, plans, work } from "./lib/siteData";
+import { services, plans } from "./lib/siteData";
 import { posts } from "./lib/posts";
 export const metadata: Metadata = { title: "Webstride Studios — Websites for Edmonton Local Businesses", description: "Modern, mobile-friendly websites for Edmonton trades, salons, clinics and local businesses. Plans from $49/month or a $499 flat fee." };
 export default function Home() {
@@ -23,9 +23,6 @@ export default function Home() {
         </div>
         <div className="col-lg-6">
           <div className="lottie-wrap" aria-hidden="true"><lottie-player src="/assets/json/animation-digital-agency.json" background="transparent" speed="1" loop autoplay style={{width:"100%",maxWidth:560,margin:"0 auto"}}></lottie-player></div>
-          <div className="preview-shell mt-3"><div className="preview-bar"><span className="preview-dot"></span><span className="preview-dot"></span><span className="preview-dot"></span><span className="preview-url">yourbusiness.ca</span></div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}<img className="preview-photo" src={work[0].photo} alt={work[0].alt} /></div>
-          <p className="fs-sm text-body-secondary text-center pt-3 mb-0">Example concept — your site is built around your business, logo and photos. <a href="/work">See more concepts</a></p>
         </div>
       </div></div></section>
       <section className="container py-5">
@@ -37,8 +34,8 @@ export default function Home() {
         <div className="col-lg-6">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/assets/img/photos/studio.jpg" loading="lazy" alt="Website design work on a laptop at a tidy desk" className="img-fluid rounded-4 shadow-sm about-photo" /></div>
         <div className="col-lg-6"><span className="badge bg-primary bg-opacity-10 text-primary fs-sm mb-3"><i className="bx bx-user me-1" aria-hidden="true"></i>About Webstride Studios</span>
         <h2 className="h1 pb-2">Local, personal, and easy to work with</h2>
-        <p className="text-body-secondary">I&apos;m Michael, the founder of Webstride Studios here in Edmonton. I work directly with local business owners — no account managers, no jargon.</p>
-        <a href="/about" className="btn btn-primary"><i className="bx bx-user me-1" aria-hidden="true"></i>Meet Michael</a></div>
+        <p className="text-body-secondary">Webstride Studios is an Edmonton web design studio built for local businesses. We design, build and maintain modern websites for trades, salons, clinics, cafés and neighbourhood businesses — clear pricing, no jargon, and support that actually replies.</p>
+        <a href="/about" className="btn btn-primary"><i className="bx bx-buildings me-1" aria-hidden="true"></i>About Webstride</a></div>
       </div></section>
       <section className="container py-5"><div className="text-center pb-4"><h2 className="h1"><i className="bx bx-list-check me-2 text-primary" aria-hidden="true"></i>How it works</h2></div>
         <div className="row g-4">{[["1","bx-chat","Tell us about your business","A short chat about your services, customers and what you want the site to do."],["2","bx-palette","See a design concept","We mock up your homepage with your logo and photos."],["3","bx-code-alt","We build and refine","Your pages, forms and details are built out, then adjusted with your feedback."],["4","bx-rocket","Go live and grow","Your site launches, and on a monthly plan we handle hosting and updates."]].map(([n,icon,title,text])=>(<div className="col-md-6 col-lg-3" key={n}><div className="d-flex align-items-center gap-2 mb-3"><div className="step-num">{n}</div><span className="service-icon step-icon"><i className={`bx ${icon}`} aria-hidden="true"></i></span></div><h3 className="h5">{title}</h3><p className="text-body-secondary">{text}</p></div>))}</div>

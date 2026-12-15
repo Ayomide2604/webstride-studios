@@ -39,21 +39,6 @@ export default function SiteHeader({ active }: { active?: SitePage }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/img/logo-light.svg" width={146} height={48} alt="Webstride Studios logo" className="brand-logo logo-dark-variant" />
         </a>
-        <div className="form-check form-switch mode-switch pe-lg-1 ms-auto me-4">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            id="theme-mode"
-            checked={dark}
-            onChange={(e) => toggleTheme(e.target.checked)}
-          />
-          <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">
-            <i className="bx bx-sun me-1" aria-hidden="true"></i>Light
-          </label>
-          <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">
-            <i className="bx bx-moon me-1" aria-hidden="true"></i>Dark
-          </label>
-        </div>
         <button
           type="button"
           className="navbar-toggler"
@@ -83,6 +68,21 @@ export default function SiteHeader({ active }: { active?: SitePage }) {
           <a href="/contact" className="btn btn-primary btn-sm fs-sm rounded d-none d-lg-inline-flex">
             <i className="bx bx-rocket fs-5 lh-1 me-1" aria-hidden="true"></i>&nbsp;Start your website
           </a>
+          <div className="form-check form-switch mode-switch ms-lg-3">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              id="theme-mode"
+              checked={dark}
+              onChange={(e) => toggleTheme(e.target.checked)}
+            />
+            <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">
+              <i className="bx bx-sun me-1" aria-hidden="true"></i>Light
+            </label>
+            <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">
+              <i className="bx bx-moon me-1" aria-hidden="true"></i>Dark
+            </label>
+          </div>
         </nav>
       </div>
     </header>
