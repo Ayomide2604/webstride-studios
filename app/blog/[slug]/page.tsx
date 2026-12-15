@@ -113,7 +113,7 @@ export default async function BlogPost({
                         websites for trades, salons, clinics, and other local businesses —
                         plans from $49/month or a $499 flat fee.
                       </p>
-                      <a href="/#contact" className="blog-read-more">
+                      <a href="/contact" className="blog-read-more">
                         Talk to Michael
                         <i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
                       </a>
@@ -133,7 +133,7 @@ export default async function BlogPost({
                       </p>
                     </div>
                     <div className="col-lg-4 text-lg-end">
-                      <a href="/#pricing" className="btn btn-light btn-lg fw-bold">
+                      <a href="/pricing" className="btn btn-light btn-lg fw-bold">
                         See plans
                         <i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
                       </a>
