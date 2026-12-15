@@ -117,3 +117,29 @@ Spam protection built in: a hidden honeypot field plus a basic
 per-IP rate limit (5 submissions / 10 minutes) in
 `app/api/contact/route.ts`. If spam ever becomes a problem, add
 Cloudflare Turnstile or Upstash rate limiting later.
+
+## Blog
+
+The blog lives at `/blog`, with each article at `/blog/<slug>`. Posts are
+stored as local data in `app/lib/posts.ts` — no CMS or database needed yet.
+
+To add a post:
+
+1. Open `app/lib/posts.ts` and copy one of the existing post objects.
+2. Give it a unique `slug` (lowercase, hyphens — this becomes the URL),
+   a title, excerpt, category, Boxicons `icon` name, ISO `date`,
+   `readTime`, author ("Michael Olowu"), and a photo path under
+   `public/assets/img/photos/`.
+3. Write the article in `sections` — each section can have a `heading`,
+   `paragraphs`, and/or `bullets`.
+4. Save, commit, and push. The post automatically appears on `/blog`,
+   gets its own page with SEO metadata, and shows under "Keep reading"
+   on the other articles. No other files need editing.
+
+Later, the posts can move to Supabase or a headless CMS (e.g. Sanity)
+without changing the page design — the components in `app/blog/` only
+depend on the `Post` shape exported from `app/lib/posts.ts`.
+
+Public-facing name: the site uses **Michael** / **Michael Olowu**
+(founder) everywhere. Contact email everywhere:
+**webstridestudios@gmail.com**.
