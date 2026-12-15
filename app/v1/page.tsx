@@ -14,6 +14,14 @@ const input: React.CSSProperties = { width: "100%", padding: "11px 14px", border
 const btn: React.CSSProperties = { background: "#7570f5", color: "#fff", border: 0, borderRadius: 999, padding: "11px 22px", fontWeight: 700, cursor: "pointer", fontSize: 15 };
 const smallBtn: React.CSSProperties = { borderRadius: 999, padding: "6px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13, border: "2px solid #7570f5", background: "#fff", color: "#5a55d6" };
 const dangerBtn: React.CSSProperties = { ...smallBtn, border: "2px solid #dc2626", color: "#dc2626" };
+const warnBox: React.CSSProperties = { background: "#fef2f2", border: "2px solid #dc2626", color: "#991b1b", borderRadius: 14, padding: "13px 16px", fontWeight: 700, fontSize: 15, lineHeight: 1.5 };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function suppressionWarning(entry: any) {
+  const date = new Date(entry.created_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
+  return entry.reason === "unsubscribe"
+    ? `⛔ This email unsubscribed on ${date} — do not email again`
+    : `⛔ This email is on the do-not-email list (${entry.reason}, ${date}) — do not email again`;
+}
 
 export default function Dashboard() {
   const router = useRouter();
@@ -41,6 +49,17 @@ export default function Dashboard() {
   // manual prospect variables for outbound templates (no lead needed)
   const [prospect, setProspect] = useState({ name: "", business: "", trade: "", city: "Edmonton", mockup_link: "" });
   const [tab, setTab] = useState<"leads" | "bookkeeping">("leads");
+  // suppression (do-not-email) list
+  const [suppressions, setSuppressions] = useState<any[]>([]);
+  const [suppressionHit, setSuppressionHit] = useState<any | null>(null);
+  const [suppSearch, setSuppSearch] = useState("");
+  const [suppForm, setSuppForm] = useState({ email: "", business: "", reason: "unsubscribe" });
+  const suppressedByEmail = useMemo(() => {
+    const m = new Map<string, any>();
+    suppressions.forEach((e) => m.set(String(e.email).toLowerCase(), e));
+    return m;
+  }, [suppressions]);
+  const toSuppressed = suppressionHit && suppressionHit.email === to.trim().toLowerCase() ? suppressionHit : null;
 
   async function api(path: string, opts: RequestInit = {}, tok = token) {
     const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) } });
@@ -58,6 +77,23 @@ export default function Dashboard() {
     return d;
   }
 
+  async function loadSuppressions(tok = token) {
+    const d = await api("/api/admin/suppression", {}, tok);
+    setSuppressions(d.suppressions || []);
+    return d.suppressions || [];
+  }
+  async function checkSuppression(email: string, tok = token) {
+    const normalized = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(normalized) || !tok) { setSuppressionHit(null); return null; }
+    const local = suppressedByEmail.get(normalized);
+    if (local) { setSuppressionHit(local); return local; }
+    try {
+      const d = await api(`/api/admin/suppression?email=${encodeURIComponent(normalized)}`, {}, tok);
+      setSuppressionHit(d.entry || null);
+      return d.entry || null;
+    } catch { return null; }
+  }
+
   useEffect(() => {
     (async () => {
       const sb = supabaseBrowser();
@@ -67,6 +103,7 @@ export default function Dashboard() {
       setToken(data.session.access_token);
       try {
         await loadLeads("active", data.session.access_token);
+        await loadSuppressions(data.session.access_token);
       } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +120,18 @@ export default function Dashboard() {
       archived: counts.archived,
     };
   }, [statsLeads, counts]);
+
+  // Live composer warning: check the To address as it changes (debounced).
+  useEffect(() => {
+    if (!token) return;
+    const normalized = to.trim().toLowerCase();
+    if (!EMAIL_RE.test(normalized)) { setSuppressionHit(null); return; }
+    const local = suppressedByEmail.get(normalized);
+    if (local) { setSuppressionHit(local); return; }
+    const t = setTimeout(() => { checkSuppression(normalized); }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to, token, suppressedByEmail]);
 
   const plans = useMemo(() => Array.from(new Set(leads.map((l) => l.plan).filter(Boolean))), [leads]);
   const filtered = leads.filter((l) =>
@@ -185,11 +234,51 @@ export default function Dashboard() {
     } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
     setBusyId("");
   }
+  async function markUnsubscribed(l: Lead) {
+    if (!window.confirm(`Mark ${l.email} as unsubscribed?\n\nThey go on the do-not-email list, the composer will warn + block sending to them, and this lead is marked lost.`)) return;
+    setBusyId(l.id); setMsg("");
+    try {
+      const d = await api("/api/admin/suppression", { method: "POST", body: JSON.stringify({ email: l.email, business: l.business, reason: "unsubscribe", source: "dashboard lead" }) });
+      setSuppressions((list) => [d.entry, ...list.filter((e) => e.email !== d.entry.email)]);
+      setSuppressionHit(d.entry);
+      if (l.status !== "lost") {
+        const u = await api("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id: l.id, status: "lost" }) });
+        setLeads((ls) => ls.map((x) => (x.id === l.id ? u.lead : x)));
+        setStatsLeads((ls) => ls.map((x) => (x.id === l.id ? u.lead : x)));
+        if (selected?.id === l.id) setSelected(u.lead);
+      }
+      setMsg(`🚫 ${l.email} added to do-not-email list — composer will block sending to them.`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setBusyId("");
+  }
+  async function addSuppression() {
+    setMsg("");
+    try {
+      const d = await api("/api/admin/suppression", { method: "POST", body: JSON.stringify({ ...suppForm, source: "manual (dashboard)" }) });
+      setSuppressions((list) => [d.entry, ...list.filter((e) => e.email !== d.entry.email)]);
+      if (to.trim().toLowerCase() === d.entry.email) setSuppressionHit(d.entry);
+      setSuppForm({ email: "", business: "", reason: "unsubscribe" });
+      setMsg(d.already ? `🚫 ${d.entry.email} was already on the do-not-email list.` : `🚫 ${d.entry.email} added to do-not-email list.`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+  }
+  async function removeSuppression(entry: any) {
+    if (!window.confirm(`Remove ${entry.email} from the do-not-email list?\n\n⚠️ They ${entry.reason === "unsubscribe" ? "unsubscribed" : `were suppressed (${entry.reason})`} on ${new Date(entry.created_at).toLocaleDateString()}. Only remove if they explicitly asked to hear from you again — otherwise emailing them can break CASL.`)) return;
+    setMsg("");
+    try {
+      await api("/api/admin/suppression", { method: "DELETE", body: JSON.stringify({ id: entry.id }) });
+      setSuppressions((list) => list.filter((e) => e.id !== entry.id));
+      if (suppressionHit?.id === entry.id) setSuppressionHit(null);
+      setMsg(`Removed ${entry.email} from do-not-email list.`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+  }
   async function doPreview() {
     const d = await api("/api/admin/preview", { method: "POST", body: JSON.stringify({ subject, body }) });
     setPreview(d.html);
   }
   async function send() {
+    // Re-check right before sending; server hard-blocks too (no override).
+    const hit = toSuppressed || (await checkSuppression(to));
+    if (hit) { setMsg(suppressionWarning(hit)); return; }
     setSending(true); setMsg("");
     try {
       await api("/api/admin/send-email", { method: "POST", body: JSON.stringify({ to, subject, body, template: templateId, leadId: selected?.id || null, newStatus: newStatus || undefined }) });
@@ -225,7 +314,7 @@ export default function Dashboard() {
         {tab === "bookkeeping" ? <Bookkeeping api={api} leads={leads} setMsg={setMsg} /> : (<>
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, marginBottom: 22 }}>
-          {[["👥 Active leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won], ["🗄 Archived", stats.archived]].map(([label, v]) => (
+          {[["👥 Active leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won], ["🗄 Archived", stats.archived], ["🚫 Do-not-email", suppressions.length]].map(([label, v]) => (
             <div key={label as string} style={card}>
               <div style={{ color: "#7a7794", fontSize: 13, fontWeight: 700 }}>{label}</div>
               <div style={{ fontSize: 30, fontWeight: 800, marginTop: 4 }}>{v}</div>
@@ -259,6 +348,7 @@ export default function Dashboard() {
                   <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
                   <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>
                   {l.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🗄 Archived</span></> : null}
+                  {suppressedByEmail.has(String(l.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🚫 Unsubscribed</span></> : null}
                   <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString()}` : ""}</div>
                 </button>
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -273,7 +363,8 @@ export default function Dashboard() {
           <section style={{ display: "grid", gap: 18 }}>
             {selected ? (
               <div style={card}>
-                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}{selected.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🗄 Archived</span></> : null}</h2>
+                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}{selected.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🗄 Archived</span></> : null}{suppressedByEmail.has(String(selected.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🚫 Unsubscribed</span></> : null}</h2>
+                {suppressedByEmail.has(String(selected.email).toLowerCase()) ? <div style={{ ...warnBox, marginBottom: 14 }}>{suppressionWarning(suppressedByEmail.get(String(selected.email).toLowerCase()))}</div> : null}
                 <p style={{ color: "#3d3a52", lineHeight: 1.7, margin: "0 0 14px", fontSize: 15 }}>
                   👤 {selected.name}<br />✉️ {selected.email}{selected.phone ? <><br />📞 {selected.phone}</> : null}
                   <br />📦 {selected.plan || "—"}{selected.estimate ? ` · Est. $${selected.estimate}` : ""}
@@ -291,6 +382,7 @@ export default function Dashboard() {
                   <button onClick={() => updateLead({ notes })} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Save notes</button>
                   <button disabled={busyId === selected.id} onClick={() => setArchived(selected, !selected.archived_at)} style={{ ...smallBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>{selected.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
                   <button disabled={busyId === selected.id} onClick={() => deleteLead(selected)} style={{ ...dangerBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>🗑 Delete</button>
+                  {!suppressedByEmail.has(String(selected.email).toLowerCase()) ? <button disabled={busyId === selected.id} onClick={() => markUnsubscribed(selected)} style={{ ...dangerBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>🚫 Mark unsubscribed</button> : null}
                 </div>
               </div>
             ) : (
@@ -320,7 +412,8 @@ export default function Dashboard() {
                   {templateId === "custom" ? <button onClick={fillVariables} style={{ ...smallBtn, marginTop: 10 }}>Fill variables</button> : null}
                 </div>
               ) : null}
-              <input placeholder="To (any email address)" value={to} onChange={(e) => setTo(e.target.value)} style={{ ...input, marginBottom: 10 }} />
+              <input placeholder="To (any email address)" value={to} onChange={(e) => setTo(e.target.value)} onBlur={() => checkSuppression(to)} style={{ ...input, marginBottom: 10, ...(toSuppressed ? { border: "2px solid #dc2626", background: "#fef2f2" } : {}) }} />
+              {toSuppressed ? <div style={{ ...warnBox, marginBottom: 12 }}>{suppressionWarning(toSuppressed)}<div style={{ fontWeight: 600, fontSize: 13, marginTop: 4 }}>Sending is blocked for this address — there is no override.</div></div> : null}
               <input placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} style={{ ...input, marginBottom: 10 }} />
               <textarea placeholder="Write your email… (blank lines make new paragraphs)" value={body} onChange={(e) => setBody(e.target.value)} rows={12} style={{ ...input, resize: "vertical", marginBottom: 12 }} />
               <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ ...input, marginBottom: 16 }}>
@@ -329,7 +422,7 @@ export default function Dashboard() {
               </select>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <button onClick={doPreview} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>👁 Preview</button>
-                <button onClick={send} disabled={sending} style={btn}>{sending ? "Sending…" : "Send email →"}</button>
+                <button onClick={send} disabled={sending || Boolean(toSuppressed)} style={{ ...btn, ...(toSuppressed ? { background: "#dc2626", opacity: 0.65, cursor: "not-allowed" } : {}) }}>{toSuppressed ? "⛔ Blocked — unsubscribed" : sending ? "Sending…" : "Send email →"}</button>
               </div>
               {preview ? <iframe title="Email preview" srcDoc={preview} style={{ width: "100%", height: 560, border: "1px solid #e6e4f5", borderRadius: 14, marginTop: 16, background: "#f4f3fb" }} /> : null}
             </div>
@@ -346,6 +439,35 @@ export default function Dashboard() {
             ) : null}
           </section>
         </div>
+
+        <section style={{ ...card, marginTop: 18 }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: 19 }}>🚫 Do-not-email list ({suppressions.length})</h2>
+          <p style={{ color: "#7a7794", fontSize: 13, margin: "0 0 16px" }}>People who unsubscribed, bounced or complained. The composer warns live and sending to these addresses is hard-blocked — no override. When someone replies “unsubscribe”, add them here (or use 🚫 Mark unsubscribed on their lead) the same day.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: 10, marginBottom: 12 }}>
+            <input placeholder="Email to suppress" value={suppForm.email} onChange={(e) => setSuppForm({ ...suppForm, email: e.target.value })} style={input} />
+            <input placeholder="Business (optional)" value={suppForm.business} onChange={(e) => setSuppForm({ ...suppForm, business: e.target.value })} style={input} />
+            <select value={suppForm.reason} onChange={(e) => setSuppForm({ ...suppForm, reason: e.target.value })} style={input}>
+              <option value="unsubscribe">unsubscribe</option>
+              <option value="bounced">bounced</option>
+              <option value="complaint">complaint</option>
+              <option value="manual">manual</option>
+            </select>
+            <button onClick={addSuppression} style={btn}>🚫 Add to list</button>
+          </div>
+          <input placeholder="🔎 Search suppressed email or business…" value={suppSearch} onChange={(e) => setSuppSearch(e.target.value)} style={{ ...input, marginBottom: 14 }} />
+          {suppressions.filter((e) => `${e.email} ${e.business || ""}`.toLowerCase().includes(suppSearch.toLowerCase())).length === 0
+            ? <p style={{ color: "#7a7794", margin: 0 }}>Nobody suppressed yet.</p>
+            : suppressions.filter((e) => `${e.email} ${e.business || ""}`.toLowerCase().includes(suppSearch.toLowerCase())).map((e) => (
+              <div key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 14, padding: "12px 16px", marginBottom: 10 }}>
+                <div>
+                  <strong>{e.email}</strong>{" "}
+                  <span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{e.reason}</span>
+                  <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{e.business ? `${e.business} · ` : ""}{new Date(e.created_at).toLocaleDateString()}{e.source ? ` · ${e.source}` : ""}</div>
+                </div>
+                <button onClick={() => removeSuppression(e)} style={dangerBtn}>Remove</button>
+              </div>
+            ))}
+        </section>
         </>)}
       </div>
     </main>
