@@ -72,6 +72,15 @@ const planOptions = [
   "Not sure yet",
 ];
 
+const extraOptions = [
+  "Online booking",
+  "Quote request form",
+  "Logo help",
+  "Copywriting help",
+  "Google Business Profile help",
+  "E-commerce / online payments",
+];
+
 const faqs = [
   {
     q: "How much does a website cost?",
@@ -100,12 +109,17 @@ export default function Home() {
   const [form, setForm] = useState({
     name: "",
     business: "",
+    email: "",
+    phone: "",
     type: "Trades / home services",
     plan: "Growth — $99/month",
     message: "",
+    website: "", // honeypot — humans never fill this
   });
-  const [error, setError] = useState(false);
-  const [note, setNote] = useState("Sending opens your email app with the details filled in.");
+  const [extras, setExtras] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+  const [note, setNote] = useState("Send your details and we'll reply with next steps and a quote.");
 
   useEffect(() => {
     setDark(document.documentElement.getAttribute("data-bs-theme") === "dark");
@@ -143,30 +157,79 @@ export default function Home() {
     document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
   }
 
+  function estimate() {
+    const match = form.plan.match(/\$(\d+)/);
+    return match ? Number(match[1]) : null;
+  }
+
+  function toggleExtra(extra: string) {
+    setExtras((prev) =>
+      prev.includes(extra) ? prev.filter((x) => x !== extra) : [...prev, extra]
+    );
+  }
+
   function projectText() {
+    const est = estimate();
     return (
       "Hi Ayomide,\n\nI would like a website for my business.\n\n" +
       `Name: ${form.name.trim()}\n` +
       `Business: ${form.business.trim()}\n` +
+      `Email: ${form.email.trim()}\n` +
+      (form.phone.trim() ? `Phone: ${form.phone.trim()}\n` : "") +
       `Business type: ${form.type}\n` +
       `Plan: ${form.plan}\n` +
+      (extras.length ? `Extras: ${extras.join(", ")}\n` : "") +
+      (est !== null ? `Estimate: $${est}${form.plan.includes("/month") ? "/month" : ""}\n` : "") +
       (form.message.trim() ? `What I need: ${form.message.trim()}\n` : "") +
       "\nThanks!"
     );
   }
 
   function valid() {
-    const ok = Boolean(form.name.trim() && form.business.trim());
-    setError(!ok);
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+    const ok = Boolean(form.name.trim() && form.business.trim() && emailOk);
+    setError(
+      ok ? "" : "Please add your name, business name, and a valid email address so we can reply."
+    );
     return ok;
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid()) return;
-    const subject = encodeURIComponent(`Website enquiry — ${form.business.trim()}`);
-    const body = encodeURIComponent(projectText());
-    window.location.href = `mailto:webstridestudios@gmail.com?subject=${subject}&body=${body}`;
+    if (!valid() || status === "sending") return;
+    setStatus("sending");
+    setNote("Sending…");
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          business: form.business.trim(),
+          email: form.email.trim(),
+          phone: form.phone.trim(),
+          type: form.type,
+          plan: form.plan,
+          extras,
+          estimate: estimate(),
+          message: form.message.trim(),
+          website: form.website,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || "Submission failed");
+      setStatus("sent");
+      setNote("Thanks — your enquiry is in. We'll reply with next steps and a quote shortly.");
+    } catch {
+      // Fallback only if the API fails: open the visitor's email app.
+      setStatus("failed");
+      setNote(
+        "Online sending didn't work — opening your email app instead. You can also copy the details below."
+      );
+      const subject = encodeURIComponent(`Website enquiry — ${form.business.trim()}`);
+      const body = encodeURIComponent(projectText());
+      window.location.href = `mailto:webstridestudios@gmail.com?subject=${subject}&body=${body}`;
+    }
   }
 
   async function copyDetails() {
@@ -562,6 +625,30 @@ export default function Home() {
                       />
                     </div>
                     <div className="col-sm-6">
+                      <label className="form-label" htmlFor="fEmail">Email *</label>
+                      <input
+                        className="form-control"
+                        type="email"
+                        id="fEmail"
+                        required
+                        autoComplete="email"
+                        placeholder="you@yourbusiness.ca"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-sm-6">
+                      <label className="form-label" htmlFor="fPhone">Phone (optional)</label>
+                      <input
+                        className="form-control"
+                        type="tel"
+                        id="fPhone"
+                        autoComplete="tel"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-sm-6">
                       <label className="form-label" htmlFor="fType">Business type</label>
                       <select
                         className="form-select"
@@ -590,6 +677,37 @@ export default function Home() {
                       </select>
                     </div>
                     <div className="col-12">
+                      <span className="form-label d-block">Extras you&apos;re interested in (optional)</span>
+                      <div className="d-flex flex-wrap gap-3">
+                        {extraOptions.map((extra) => (
+                          <div className="form-check" key={extra}>
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              id={`extra-${extra}`}
+                              checked={extras.includes(extra)}
+                              onChange={() => toggleExtra(extra)}
+                            />
+                            <label className="form-check-label" htmlFor={`extra-${extra}`}>
+                              {extra}
+                            </label>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {/* Honeypot: hidden from people, bots fill it in */}
+                    <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
+                      <label htmlFor="fWebsite">Website</label>
+                      <input
+                        type="text"
+                        id="fWebsite"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={form.website}
+                        onChange={(e) => setForm({ ...form, website: e.target.value })}
+                      />
+                    </div>
+                    <div className="col-12">
                       <label className="form-label" htmlFor="fMessage">What do you need?</label>
                       <textarea
                         className="form-control"
@@ -603,10 +721,17 @@ export default function Home() {
                     <div className="col-12">
                       {error && (
                         <div className="alert alert-danger" role="alert">
-                          Please add your name and business name so we know who to reply to.
+                          {error}
                         </div>
                       )}
-                      <button type="submit" className="btn btn-primary btn-lg">Send project details</button>
+                      {status === "sent" && (
+                        <div className="alert alert-success" role="alert">
+                          Enquiry sent — check your inbox for a confirmation email.
+                        </div>
+                      )}
+                      <button type="submit" className="btn btn-primary btn-lg" disabled={status === "sending"}>
+                        {status === "sending" ? "Sending…" : "Send project details"}
+                      </button>
                       <button type="button" className="btn btn-outline-primary btn-lg ms-2" onClick={copyDetails}>
                         Copy details
                       </button>
