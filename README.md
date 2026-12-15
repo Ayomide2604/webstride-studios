@@ -261,3 +261,13 @@ Setup:
     `PATCH /api/admin/leads` (edit fields + status/notes/archive),
     same admin auth. If the SQL has not run yet, saves still work
     but source/business type are dropped with a warning.
+11. Email history: run `supabase/email-log-body.sql` once in the SQL
+    Editor (adds `body` to `email_log`). Dashboard gets a
+    **📬 Email history** tab (all sent, search business/email/
+    subject/body, click to expand full subject/body/date/to) and
+    each lead's detail shows **Emails sent to this lead** matching
+    lead_id OR email, chronological. API:
+    `GET /api/admin/email-log?lead_id=&email=&q=&limit=&order=`
+    (same admin auth). Composer + invoice/receipt sends store the
+    body text; older rows show subject/recipient/date with a
+    "body not stored" note. Fail-soft before the SQL runs.
