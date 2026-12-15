@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "../lib/supabaseBrowser";
-import { adminTemplates, fillTemplate, leadStatuses } from "../lib/adminTemplates";
+import { adminTemplates, fillTemplate, leadStatuses, outboundTemplateIds } from "../lib/adminTemplates";
 import Bookkeeping from "./Bookkeeping";
 
 type Lead = any;
@@ -38,6 +38,8 @@ export default function Dashboard() {
   const [newStatus, setNewStatus] = useState("");
   const [preview, setPreview] = useState("");
   const [sending, setSending] = useState(false);
+  // manual prospect variables for outbound templates (no lead needed)
+  const [prospect, setProspect] = useState({ name: "", business: "", trade: "", city: "Edmonton", mockup_link: "" });
   const [tab, setTab] = useState<"leads" | "bookkeeping">("leads");
 
   async function api(path: string, opts: RequestInit = {}, tok = token) {
@@ -91,14 +93,55 @@ export default function Dashboard() {
 
   function pickLead(l: Lead) {
     setSelected(l); setNotes(l.notes || ""); setTo(l.email);
-    applyTemplate(templateId, l);
+    const p = { ...prospect, name: l.name || "", business: l.business || "", trade: l.type || prospect.trade };
+    setProspect(p);
+    applyTemplate(templateId, l, p);
   }
-  function applyTemplate(id: string, l: Lead | null = selected) {
+  function applyTemplate(id: string, l: Lead | null = selected, p = prospect) {
     setTemplateId(id);
+    setPreview("");
+    if (id === "custom") { setSubject(""); setBody(""); return; }
     const t = adminTemplates.find((x) => x.id === id)!;
-    const vars = { name: l?.name, business: l?.business, plan: l?.plan, estimate: l?.estimate ? `$${l.estimate}` : undefined };
+    const vars = {
+      name: p.name || l?.name,
+      business: p.business || l?.business,
+      plan: l?.plan,
+      estimate: l?.estimate ? `$${l.estimate}` : undefined,
+      trade: p.trade || l?.type,
+      city: p.city,
+      mockup_link: p.mockup_link,
+    };
     setSubject(fillTemplate(t.subject, vars));
     setBody(fillTemplate(t.body, vars));
+    setPreview("");
+  }
+  function updateProspect(field: string, value: string) {
+    const p = { ...prospect, [field]: value };
+    setProspect(p);
+    // Re-fill the outbound template live as fields are typed.
+    if (outboundTemplateIds.includes(templateId)) applyTemplate(templateId, selected, p);
+  }
+  function replyToLead(l: Lead) {
+    setSelected(l); setNotes(l.notes || ""); setTo(l.email);
+    setProspect({ ...prospect, name: l.name || "", business: l.business || "", trade: l.type || prospect.trade });
+    setTemplateId("custom");
+    setSubject(`Re: Your website enquiry — ${l.business}`);
+    setBody(`Hi ${(l.name || "there").split(" ")[0]},\n\n\n\n— Michael\nWebstride Studios`);
+    setPreview("");
+    document.getElementById("composer")?.scrollIntoView({ behavior: "smooth" });
+  }
+  function fillVariables() {
+    const vars = {
+      name: prospect.name || selected?.name,
+      business: prospect.business || selected?.business,
+      plan: selected?.plan,
+      estimate: selected?.estimate ? `$${selected.estimate}` : undefined,
+      trade: prospect.trade || selected?.type,
+      city: prospect.city,
+      mockup_link: prospect.mockup_link,
+    };
+    setSubject(fillTemplate(subject, vars));
+    setBody(fillTemplate(body, vars));
     setPreview("");
   }
   async function updateLead(patch: any) {
@@ -244,7 +287,8 @@ export default function Dashboard() {
                 <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>NOTES</label>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} style={{ ...input, margin: "6px 0 12px", resize: "vertical" }} placeholder="Private notes…" />
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                  <button onClick={() => updateLead({ notes })} style={btn}>Save notes</button>
+                  <button onClick={() => replyToLead(selected)} style={btn}>↩️ Reply by email</button>
+                  <button onClick={() => updateLead({ notes })} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Save notes</button>
                   <button disabled={busyId === selected.id} onClick={() => setArchived(selected, !selected.archived_at)} style={{ ...smallBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>{selected.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
                   <button disabled={busyId === selected.id} onClick={() => deleteLead(selected)} style={{ ...dangerBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>🗑 Delete</button>
                 </div>
@@ -253,8 +297,9 @@ export default function Dashboard() {
               <div style={card}><p style={{ color: "#7a7794", margin: 0 }}>👈 Pick a lead to see details, or compose an email below.</p></div>
             )}
 
-            <div style={card}>
-              <h2 style={{ margin: "0 0 16px", fontSize: 19 }}>✉️ Send templated email</h2>
+            <div style={card} id="composer">
+              <h2 style={{ margin: "0 0 6px", fontSize: 19 }}>✉️ Send email</h2>
+              <p style={{ color: "#7a7794", fontSize: 13, margin: "0 0 16px" }}>Write your own from scratch or start from a template — send to any email address. Every email goes out in the branded Webstride wrapper.</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
                 {adminTemplates.map((t) => (
                   <button key={t.id} onClick={() => applyTemplate(t.id)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: templateId === t.id ? "#7570f5" : "#fff", color: templateId === t.id ? "#fff" : "#5a55d6" }}>
@@ -262,9 +307,22 @@ export default function Dashboard() {
                   </button>
                 ))}
               </div>
-              <input placeholder="To (email)" value={to} onChange={(e) => setTo(e.target.value)} style={{ ...input, marginBottom: 10 }} />
+              {outboundTemplateIds.includes(templateId) || templateId === "custom" ? (
+                <div style={{ background: "#f5f4ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: 14, marginBottom: 12 }}>
+                  <p style={{ margin: "0 0 10px", fontSize: 13, fontWeight: 700, color: "#5a55d6" }}>{templateId === "custom" ? "✏️ Optional details — use {{name}} {{business}} {{trade}} {{city}} {{mockup_link}} in your text, then tap Fill variables" : "📣 Prospect details — fills the template as you type (no lead needed)"}</p>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <input placeholder="Owner name (optional)" value={prospect.name} onChange={(e) => updateProspect("name", e.target.value)} style={input} />
+                    <input placeholder="Business name" value={prospect.business} onChange={(e) => updateProspect("business", e.target.value)} style={input} />
+                    <input placeholder="Trade (e.g. plumber, barber)" value={prospect.trade} onChange={(e) => updateProspect("trade", e.target.value)} style={input} />
+                    <input placeholder="City" value={prospect.city} onChange={(e) => updateProspect("city", e.target.value)} style={input} />
+                  </div>
+                  <input placeholder="Mockup link (optional — leave blank to remove that line)" value={prospect.mockup_link} onChange={(e) => updateProspect("mockup_link", e.target.value)} style={{ ...input, marginTop: 10 }} />
+                  {templateId === "custom" ? <button onClick={fillVariables} style={{ ...smallBtn, marginTop: 10 }}>Fill variables</button> : null}
+                </div>
+              ) : null}
+              <input placeholder="To (any email address)" value={to} onChange={(e) => setTo(e.target.value)} style={{ ...input, marginBottom: 10 }} />
               <input placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} style={{ ...input, marginBottom: 10 }} />
-              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} style={{ ...input, resize: "vertical", marginBottom: 12 }} />
+              <textarea placeholder="Write your email… (blank lines make new paragraphs)" value={body} onChange={(e) => setBody(e.target.value)} rows={12} style={{ ...input, resize: "vertical", marginBottom: 12 }} />
               <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)} style={{ ...input, marginBottom: 16 }}>
                 <option value="">Keep lead status unchanged</option>
                 {leadStatuses.map((s) => <option key={s} value={s}>After sending, mark lead: {s}</option>)}
