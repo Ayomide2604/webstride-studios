@@ -9,12 +9,10 @@ export interface TemplateVars {
 }
 
 // CASL footer for cold/outbound email: sender identification + a working
-// unsubscribe mechanism (reply-based) + mailing-address line.
-// TODO: replace "Edmonton, Alberta, Canada" with a full mailing address
-// (street/PO box + postal code) before sending at any volume — CASL
-// requires a valid postal address in commercial electronic messages.
+// unsubscribe mechanism (reply-based) + full postal mailing address, as
+// CASL requires in commercial electronic messages.
 const caslFooter =
-  "—\nWebstride Studios · Edmonton, Alberta, Canada\n" +
+  "—\nWebstride Studios · 113-14009 28 Ave SW, Edmonton, AB T6W 5J1\n" +
   "Not interested? Reply \"unsubscribe\" and I won't email you again.";
 
 export const adminTemplates = [
