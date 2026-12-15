@@ -11,7 +11,9 @@ export default function AdminTemplateEmail({ subject, body }: { subject: string;
       <Body style={{ backgroundColor: brand.bg, fontFamily: brand.font, margin: 0, padding: "32px 12px" }}>
         <Container style={{ maxWidth: "600px", margin: "0 auto" }}>
           <Section style={{ backgroundColor: brand.purple, backgroundImage: `linear-gradient(135deg, ${brand.purple} 0%, #9a94ff 100%)`, borderRadius: "20px 20px 0 0", padding: "26px 36px" }}>
-            <Img src={brand.logoUrl} alt="Webstride Studios" width="150" style={{ display: "block" }} />
+            <Section style={{ backgroundColor: "#ffffff", borderRadius: "14px", padding: "10px 14px", width: "208px", marginBottom: "18px" }}>
+              <Img src={brand.logoUrl} alt="Webstride Studios" width="180" style={{ display: "block" }} />
+            </Section>
           </Section>
           <Section style={{ backgroundColor: brand.white, borderRadius: "0 0 20px 20px", padding: "34px 36px", boxShadow: "0 8px 30px rgba(23,20,46,0.08)" }}>
             {paragraphs.map((p, i) => (

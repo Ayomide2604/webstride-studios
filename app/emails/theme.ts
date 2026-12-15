@@ -12,11 +12,13 @@ export const brand = {
   white: "#ffffff",
   green: "#16a34a",
   greenBg: "#e8f7ee",
-  // Logo hosted on the live site. Domain move to webstridestudios.ca is
-  // in progress — update this one constant once DNS is live.
-  logoUrl: "https://webstride-studios-mz9k.vercel.app/logo.svg",
-  siteUrl: "https://webstride-studios-mz9k.vercel.app",
-  blogUrl: "https://webstride-studios-mz9k.vercel.app/blog",
+  // PNG logo (cropped from Ayomide's uploaded PNG, transparent) on live domain.
+  // SVG is blocked by Gmail/Outlook, so emails must use PNG.
+  // Shown on a white rounded card in the purple header.
+  // All-white version for dark backgrounds: /logo-email-light.png
+  logoUrl: "https://www.webstridestudios.ca/logo-email.png",
+  siteUrl: "https://www.webstridestudios.ca",
+  blogUrl: "https://www.webstridestudios.ca/blog",
   contactEmail: "info@webstridestudios.ca",
   phone: "437-685-5676",
   font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
