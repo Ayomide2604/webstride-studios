@@ -66,6 +66,37 @@ function suppressionWarning(entry: any) {
     : `⛔ This email is on the do-not-email list (${entry.reason}, ${date}) — do not email again`;
 }
 
+function EmailHistoryList({ emails, emptyText }: { emails: any[]; emptyText: string }) {
+  const [openId, setOpenId] = useState("");
+  if (!emails.length) return <p style={{ color: "#7a7794", margin: 0 }}>{emptyText}</p>;
+  return (<div style={{ display: "grid", gap: 10 }}>
+    {emails.map((e) => {
+      const open = openId === e.id;
+      const when = new Date(e.sent_at || e.created_at).toLocaleString("en-CA");
+      return (
+        <div key={e.id} style={{ background: "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "12px 16px" }}>
+          <button onClick={() => setOpenId(open ? "" : e.id)} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}>
+            <strong>{open ? "▾ " : "▸ "}{e.subject}</strong>
+            <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>
+              {e.business ? `${e.business} · ` : ""}{e.to_email || e.to}{e.template ? ` · ${e.template}` : ""} · {when}
+            </div>
+          </button>
+          {open ? (
+            <div style={{ marginTop: 12, borderTop: "1px solid #e6e4f5", paddingTop: 12, fontSize: 14, lineHeight: 1.65 }}>
+              <div><strong>To:</strong> {e.to_email || e.to}</div>
+              <div><strong>Subject:</strong> {e.subject}</div>
+              <div><strong>Sent:</strong> {when}{e.template ? <> · <strong>Template:</strong> {e.template}</> : null}</div>
+              <div style={{ background: "#fff", border: "1px solid #e6e4f5", borderRadius: 12, padding: "14px 16px", marginTop: 10, whiteSpace: "pre-wrap" }}>
+                {e.body || "Body not stored for this email (sent before email-body history was enabled). Subject, recipient and date above are complete."}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      );
+    })}
+  </div>);
+}
+
 export default function Dashboard() {
   const router = useRouter();
   const [token, setToken] = useState("");
@@ -98,7 +129,13 @@ export default function Dashboard() {
   const [sending, setSending] = useState(false);
   // manual prospect variables for outbound templates (no lead needed)
   const [prospect, setProspect] = useState({ name: "", business: "", trade: "", city: "Edmonton", mockup_link: "" });
-  const [tab, setTab] = useState<"leads" | "bookkeeping">("leads");
+  const [tab, setTab] = useState<"leads" | "emails" | "bookkeeping">("leads");
+  const [history, setHistory] = useState<any[]>([]);
+  const [historySearch, setHistorySearch] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyWarning, setHistoryWarning] = useState("");
+  const [leadEmails, setLeadEmails] = useState<any[]>([]);
+  const [leadEmailsLoading, setLeadEmailsLoading] = useState(false);
   // suppression (do-not-email) list
   const [suppressions, setSuppressions] = useState<any[]>([]);
   const [suppressionHit, setSuppressionHit] = useState<any | null>(null);
@@ -132,6 +169,25 @@ export default function Dashboard() {
     setSuppressions(d.suppressions || []);
     return d.suppressions || [];
   }
+  async function loadHistory(q = historySearch, tok = token) {
+    if (!tok) return;
+    setHistoryLoading(true);
+    try {
+      const d = await api(`/api/admin/email-log?limit=500${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`, {}, tok);
+      setHistory(d.emails || []); setHistoryWarning(d.warning || "");
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setHistoryLoading(false);
+  }
+  async function loadLeadEmails(l: Lead, tok = token) {
+    if (!tok || !l) { setLeadEmails([]); return; }
+    setLeadEmailsLoading(true);
+    try {
+      const d = await api(`/api/admin/email-log?order=asc&limit=500&lead_id=${encodeURIComponent(l.id)}&email=${encodeURIComponent(l.email)}`, {}, tok);
+      setLeadEmails(d.emails || []);
+      if (d.warning) setHistoryWarning(d.warning);
+    } catch { setLeadEmails([]); }
+    setLeadEmailsLoading(false);
+  }
   async function checkSuppression(email: string, tok = token) {
     const normalized = email.trim().toLowerCase();
     if (!EMAIL_RE.test(normalized) || !tok) { setSuppressionHit(null); return null; }
@@ -154,6 +210,7 @@ export default function Dashboard() {
       try {
         await loadLeads("active", data.session.access_token);
         await loadSuppressions(data.session.access_token);
+        await loadHistory("", data.session.access_token);
       } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -183,6 +240,13 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [to, token, suppressedByEmail]);
 
+  useEffect(() => {
+    if (!token || tab !== "emails") return;
+    const t = setTimeout(() => { loadHistory(historySearch); }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historySearch, tab, token]);
+
   const plans = useMemo(() => Array.from(new Set(leads.map((l) => l.plan).filter(Boolean))), [leads]);
   const filtered = leads.filter((l) =>
     (statusFilter === "all" || l.status === statusFilter) &&
@@ -196,6 +260,7 @@ export default function Dashboard() {
     const p = { ...prospect, name: l.name || "", business: l.business || "", trade: l.business_type || l.type || prospect.trade };
     setProspect(p);
     applyTemplate(templateId, l, p);
+    loadLeadEmails(l);
   }
   function applyTemplate(id: string, l: Lead | null = selected, p = prospect) {
     setTemplateId(id);
@@ -228,6 +293,7 @@ export default function Dashboard() {
     setSubject(`Re: Your website enquiry — ${l.business}`);
     setBody(`Hi ${(l.name || "there").split(" ")[0]},\n\n\n\n— Michael\nWebstride Studios`);
     setPreview("");
+    loadLeadEmails(l);
     document.getElementById("composer")?.scrollIntoView({ behavior: "smooth" });
   }
   function fillVariables() {
@@ -372,6 +438,8 @@ export default function Dashboard() {
       await api("/api/admin/send-email", { method: "POST", body: JSON.stringify({ to, subject, body, template: templateId, leadId: selected?.id || null, newStatus: newStatus || undefined }) });
       setMsg(`Email sent to ${to} ✓`);
       await loadLeads(view);
+      await loadHistory(historySearch);
+      if (selected) await loadLeadEmails(selected);
     } catch (e: any) { setMsg(e.message); }
     setSending(false);
   }
@@ -394,7 +462,7 @@ export default function Dashboard() {
         {msg ? <div style={{ ...card, padding: "14px 20px", marginBottom: 18, color: "#5a55d6", fontWeight: 600 }}>{msg}</div> : null}
 
         <div style={{ display: "flex", gap: 8, marginBottom: 22, flexWrap: "wrap" }}>
-          {([["leads", "👥 Leads & emails"], ["bookkeeping", "🧾 Bookkeeping"]] as const).map(([t, l]) => (
+          {([["leads", "👥 Leads & emails"], ["emails", "📬 Email history"], ["bookkeeping", "🧾 Bookkeeping"]] as const).map(([t, l]) => (
             <button key={t} onClick={() => setTab(t)} style={{ borderRadius: 999, padding: "11px 24px", fontWeight: 700, cursor: "pointer", fontSize: 15, border: "2px solid #7570f5", background: tab === t ? "#7570f5" : "#fff", color: tab === t ? "#fff" : "#5a55d6" }}>{l}</button>
           ))}
         </div>
@@ -489,6 +557,11 @@ export default function Dashboard() {
                     </div>
                   </div>
                 ) : null}
+                <div style={{ marginBottom: 18 }}>
+                  <h3 style={{ margin: "0 0 10px", fontSize: 16 }}>📬 Emails sent to this lead ({leadEmails.length})</h3>
+                  {leadEmailsLoading ? <p style={{ color: "#7a7794", margin: 0 }}>Loading…</p> :
+                    <EmailHistoryList emails={leadEmails} emptyText="No emails sent to this lead yet." />}
+                </div>
                 <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>STATUS</label>
                 <select value={selected.status} onChange={(e) => updateLead({ status: e.target.value })} style={{ ...input, margin: "6px 0 14px" }}>
                   {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -548,7 +621,10 @@ export default function Dashboard() {
 
             {log.length ? (
               <div style={card}>
-                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>📬 Recently sent</h2>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <h2 style={{ margin: 0, fontSize: 19 }}>📬 Recently sent</h2>
+                  <button onClick={() => setTab("emails")} style={smallBtn}>View all email history →</button>
+                </div>
                 {log.slice(0, 8).map((e) => (
                   <p key={e.id} style={{ margin: "0 0 8px", fontSize: 14, color: "#3d3a52" }}>
                     <strong>{e.subject}</strong><br /><span style={{ color: "#7a7794" }}>{e.to_email} · {e.template} · {new Date(e.created_at).toLocaleString()}</span>
