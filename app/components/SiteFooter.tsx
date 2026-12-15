@@ -16,12 +16,11 @@ const plans = [
   ["bx-wallet", "Flat fee — $499", "/pricing"],
 ] as const;
 
-// TODO: replace "#" with the real profile URLs once the accounts exist.
 const socials = [
-  ["bxl-instagram", "Webstride Studios on Instagram", "#"],
-  ["bxl-facebook", "Webstride Studios on Facebook", "#"],
-  ["bxl-linkedin", "Webstride Studios on LinkedIn", "#"],
-  ["bxl-google", "Webstride Studios on Google", "#"],
+  ["bxl-instagram", "Webstride Studios on Instagram", "https://www.instagram.com/webstridestudiosca"],
+  ["bxl-facebook", "Webstride Studios on Facebook", "https://www.facebook.com/people/WebStride-Studios/61576289017101/"],
+  ["bxl-yelp", "Webstride Studios on Yelp", "#"],
+  ["bxl-google", "Webstride Studios on Google", "https://www.google.com/maps/search/Webstride+Studios+Edmonton"],
 ] as const;
 
 export default function SiteFooter() {

@@ -315,3 +315,19 @@ section[id], main[id] { scroll-margin-top: 96px; }
 details.card summary { cursor: pointer; list-style: none; }
 details.card summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .work-card { transition: none; } .work-card:hover { transform: none; } }
+
+/* Mobile responsiveness */
+@media (max-width: 991.98px) {
+  .page-hero { padding: 7.5rem 0 2.5rem; }
+  .lottie-wrap { min-height: 0; max-width: 340px; margin: 0 auto; }
+  .lottie-wrap lottie-player { max-width: 340px !important; }
+}
+@media (max-width: 575.98px) {
+  .page-hero { padding: 6.5rem 0 2rem; }
+  .page-hero h1, .display-4 { font-size: 2rem; line-height: 1.15; }
+  .lottie-wrap { max-width: 260px; }
+  .lottie-wrap lottie-player { max-width: 260px !important; }
+  .btn-lg { width: 100%; }
+  .cta-band { padding: 2rem 1rem; }
+  .work-photo { height: 180px; }
+}
