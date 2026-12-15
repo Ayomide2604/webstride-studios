@@ -1,0 +1,127 @@
+/* Webstride brand overrides on top of the licensed Silicon theme
+   (public/assets/css/theme.min.css — Bootstrap 5 + Silicon components). */
+:root {
+  --si-primary: #7570f5;
+  --si-primary-rgb: 117, 112, 245;
+  --si-link-color: #5b56e8;
+  --si-link-hover-color: #4741d6;
+  --brand: #7570f5;
+  --brand-deep: #4741d6;
+  --ink: #010101;
+}
+[data-bs-theme="dark"] {
+  --si-body-bg: #17142e;
+  --si-body-bg-rgb: 23, 20, 46;
+  --si-secondary-bg: #221e42;
+  --si-tertiary-bg: #1d1938;
+  --si-primary: #7570f5;
+  --si-primary-rgb: 117, 112, 245;
+  --si-link-color: #a5a1ff;
+  --si-link-hover-color: #c4c1ff;
+}
+.btn-primary {
+  --si-btn-color: #010101;
+  --si-btn-bg: #7570f5;
+  --si-btn-border-color: #7570f5;
+  --si-btn-hover-color: #010101;
+  --si-btn-hover-bg: #8b87f7;
+  --si-btn-hover-border-color: #8b87f7;
+  --si-btn-active-color: #010101;
+  --si-btn-active-bg: #9d99f9;
+  --si-btn-active-border-color: #9d99f9;
+  --si-btn-focus-shadow-rgb: 117, 112, 245;
+  font-weight: 700;
+}
+.btn-outline-primary {
+  --si-btn-color: #5b56e8;
+  --si-btn-border-color: #7570f5;
+  --si-btn-hover-color: #010101;
+  --si-btn-hover-bg: #7570f5;
+  --si-btn-hover-border-color: #7570f5;
+  --si-btn-active-color: #010101;
+  --si-btn-active-bg: #7570f5;
+}
+[data-bs-theme="dark"] .btn-outline-primary { --si-btn-color: #a5a1ff; }
+.text-primary { color: #5b56e8 !important; }
+[data-bs-theme="dark"] .text-primary { color: #a5a1ff !important; }
+.bg-primary { background-color: #7570f5 !important; }
+.brand-logo { height: 52px; width: auto; }
+[data-bs-theme="dark"] .brand-logo {
+  background: #fff;
+  border-radius: .75rem;
+  padding: .2rem .45rem;
+}
+.hero-gradient {
+  background: linear-gradient(180deg, rgba(117, 112, 245, .14), rgba(117, 112, 245, 0) 70%);
+}
+.preview-shell {
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 1.5rem 3rem rgba(1, 1, 1, .18);
+  border: 1px solid rgba(117, 112, 245, .35);
+  background: var(--si-body-bg);
+}
+.preview-bar {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .65rem 1rem;
+  background: rgba(117, 112, 245, .12);
+}
+.preview-dot { width: .7rem; height: .7rem; border-radius: 50%; background: #c4c1ff; }
+.preview-dot:first-child { background: #7570f5; }
+.preview-url { flex: 1; text-align: center; font-size: .8rem; opacity: .75; }
+.preview-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: .7rem;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 1.05rem;
+  flex: 0 0 auto;
+}
+.preview-photo { width: 100%; height: 230px; object-fit: cover; }
+.fade-swap { transition: opacity .25s ease; }
+.fade-swap.swapping { opacity: .25; }
+.plan-card { transition: transform .2s ease, box-shadow .2s ease; }
+.plan-card:hover { transform: translateY(-4px); }
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .5s ease, transform .5s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .plan-card, .fade-swap { transition: none; }
+}
+.check-list { list-style: none; padding-left: 0; }
+.check-list li { padding-left: 1.7rem; position: relative; margin-bottom: .55rem; }
+.check-list li::before {
+  content: "\2713";
+  position: absolute;
+  left: 0;
+  color: #7570f5;
+  font-weight: 800;
+}
+.step-num {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(117, 112, 245, .15);
+  color: #5b56e8;
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+[data-bs-theme="dark"] .step-num { color: #a5a1ff; }
+.service-icon {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 1rem;
+  display: grid;
+  place-items: center;
+  background: rgba(117, 112, 245, .15);
+  color: #5b56e8;
+  font-size: 1.5rem;
+}
+[data-bs-theme="dark"] .service-icon { color: #a5a1ff; }
