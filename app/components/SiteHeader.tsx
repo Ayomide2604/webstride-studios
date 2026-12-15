@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import AdminLink from "./AdminLink";
 
 const links = [
   ["Services", "/#services"],
@@ -74,6 +75,7 @@ export default function SiteHeader({ active }: { active?: "blog" }) {
                 </a>
               </li>
             ))}
+            <li className="nav-item"><AdminLink /></li>
           </ul>
           <a href="/#contact" className="btn btn-primary btn-sm fs-sm rounded d-none d-lg-inline-flex">
             <i className="bx bx-rocket fs-5 lh-1 me-1" aria-hidden="true"></i>&nbsp;Start your website

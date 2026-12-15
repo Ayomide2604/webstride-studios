@@ -1,3 +1,4 @@
+import AdminLink from "./AdminLink";
 const explore = [
   ["bx-layout", "Services", "/#services"],
   ["bx-list-check", "Process", "/#process"],
@@ -62,6 +63,7 @@ export default function SiteFooter() {
                   </a>
                 </li>
               ))}
+              <li><AdminLink className="" /></li>
             </ul>
           </div>
 
