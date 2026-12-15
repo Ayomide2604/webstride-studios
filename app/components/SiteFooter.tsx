@@ -41,8 +41,8 @@ export default function SiteFooter() {
               more. Plans from $49/month or a $499 flat fee.
             </p>
             <p className="footer-founder mb-3">
-              <i className="bx bx-user me-2" aria-hidden="true"></i>
-              Michael, founder
+              <i className="bx bx-map-pin me-2" aria-hidden="true"></i>
+              Edmonton, Alberta
             </p>
             <div className="d-flex gap-2">
               {socials.map(([icon, label, href]) => (

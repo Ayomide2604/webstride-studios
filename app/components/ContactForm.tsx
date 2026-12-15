@@ -20,7 +20,7 @@ export default function ContactForm({initialPlan="Growth — $99/month"}:{initia
       const res=await fetch("/api/contact",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.name.trim(),business:form.business.trim(),email:form.email.trim().toLowerCase(),phone:form.phone.trim(),type:form.type,plan:form.plan,extras:[...extras],estimate:estimate(),message:form.message.trim(),hp:form.hp})});
       const data=await res.json().catch(()=>({}));
       if(!res.ok||!data.ok)throw new Error(typeof data.error==="string"&&data.error?data.error:"Something went wrong sending your details.");
-      setStatus("sent");setNote("Thanks — your details are in. Michael will reply within 1 business day.");
+      setStatus("sent");setNote("Thanks — your details are in. We will reply within 1 business day.");
     }catch(err){setStatus("failed");setNote(`${err instanceof Error?err.message:"Something went wrong."} Please try again, or email info@webstridestudios.ca.`);}
   }
   return <form onSubmit={submit} className="card border-0 shadow-sm"><div className="card-body p-4 p-lg-5">
