@@ -118,7 +118,7 @@ export default function Home() {
     type: "Trades / home services",
     plan: "Growth — $99/month",
     message: "",
-    website: "", // honeypot — humans never fill this
+    hp: "", // honeypot — humans never fill this
   });
   const [extras, setExtras] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -163,23 +163,6 @@ export default function Home() {
     );
   }
 
-  function projectText() {
-    const est = estimate();
-    return (
-      "Hi Michael,\n\nI would like a website for my business.\n\n" +
-      `Name: ${form.name.trim()}\n` +
-      `Business: ${form.business.trim()}\n` +
-      `Email: ${form.email.trim()}\n` +
-      (form.phone.trim() ? `Phone: ${form.phone.trim()}\n` : "") +
-      `Business type: ${form.type}\n` +
-      `Plan: ${form.plan}\n` +
-      (extras.length ? `Extras: ${extras.join(", ")}\n` : "") +
-      (est !== null ? `Estimate: $${est}${form.plan.includes("/month") ? "/month" : ""}\n` : "") +
-      (form.message.trim() ? `What I need: ${form.message.trim()}\n` : "") +
-      "\nThanks!"
-    );
-  }
-
   function valid() {
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
     const ok = Boolean(form.name.trim() && form.business.trim() && emailOk);
@@ -193,47 +176,43 @@ export default function Home() {
     e.preventDefault();
     if (!valid() || status === "sending") return;
     setStatus("sending");
-    setNote("Sending…");
+    setNote("Sending your details…");
     try {
+      // No client-side timeout/abort: a slow server response must not
+      // show a failure while the lead actually saves.
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.name.trim(),
           business: form.business.trim(),
-          email: form.email.trim(),
+          email: form.email.trim().toLowerCase(),
           phone: form.phone.trim(),
           type: form.type,
           plan: form.plan,
-          extras,
+          extras: [...extras],
           estimate: estimate(),
           message: form.message.trim(),
-          website: form.website,
+          hp: form.hp,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || "Submission failed");
+      if (!res.ok || !data.ok) {
+        throw new Error(
+          typeof data.error === "string" && data.error
+            ? data.error
+            : "Something went wrong sending your details."
+        );
+      }
       setStatus("sent");
-      setNote("Thanks — your enquiry is in. We'll reply with next steps and a quote shortly.");
-    } catch {
-      // Fallback only if the API fails: open the visitor's email app.
+      setNote("Thanks — your details are in. Michael will reply within 1 business day.");
+    } catch (err) {
       setStatus("failed");
       setNote(
-        "Online sending didn't work — opening your email app instead. You can also copy the details below."
+        err instanceof Error && err.message
+          ? `${err.message} Please try again, or email info@webstridestudios.ca.`
+          : "Something went wrong sending your details. Please try again, or email info@webstridestudios.ca."
       );
-      const subject = encodeURIComponent(`Website enquiry — ${form.business.trim()}`);
-      const body = encodeURIComponent(projectText());
-      window.location.href = `mailto:webstridestudios@gmail.com?subject=${subject}&body=${body}`;
-    }
-  }
-
-  async function copyDetails() {
-    if (!valid()) return;
-    try {
-      await navigator.clipboard.writeText(projectText());
-      setNote("Copied — paste it into an email to webstridestudios@gmail.com.");
-    } catch {
-      setNote("Copy didn't work in this browser — use the send button instead.");
     }
   }
 
@@ -583,8 +562,8 @@ export default function Home() {
                 <p>Tell us a little about your business and we&apos;ll reply with next steps and a quote.</p>
                 <p className="mb-2">
                   <i className="bx bx-envelope me-2"></i>
-                  <a href="mailto:webstridestudios@gmail.com" style={{ color: "#010101", fontWeight: 700 }}>
-                    webstridestudios@gmail.com
+                  <a href="mailto:info@webstridestudios.ca" style={{ color: "#010101", fontWeight: 700 }}>
+                    info@webstridestudios.ca
                   </a>
                 </p>
                 <p className="mb-2">
@@ -697,14 +676,14 @@ export default function Home() {
                     </div>
                     {/* Honeypot: hidden from people, bots fill it in */}
                     <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
-                      <label htmlFor="fWebsite">Website</label>
+                      <label htmlFor="fHp">Leave this field empty</label>
                       <input
                         type="text"
-                        id="fWebsite"
+                        id="fHp" name="hp"
                         tabIndex={-1}
                         autoComplete="off"
-                        value={form.website}
-                        onChange={(e) => setForm({ ...form, website: e.target.value })}
+                        value={form.hp}
+                        onChange={(e) => setForm({ ...form, hp: e.target.value })}
                       />
                     </div>
                     <div className="col-12">
@@ -724,20 +703,22 @@ export default function Home() {
                           {error}
                         </div>
                       )}
+                      {status === "failed" && (
+                        <div className="alert alert-warning" role="alert">
+                          Your details didn&apos;t go through. Please try again, or email{" "}
+                          <a href="mailto:info@webstridestudios.ca">info@webstridestudios.ca</a>.
+                        </div>
+                      )}
                       {status === "sent" && (
                         <div className="alert alert-success" role="alert">
-                          Enquiry sent — check your inbox for a confirmation email.
+                          Thanks — your details are in. Michael will reply within 1 business day.
                         </div>
                       )}
                       <button type="submit" className="btn btn-primary btn-lg" disabled={status === "sending"}>
                         <i className="bx bx-send me-1" aria-hidden="true"></i>
                         {status === "sending" ? "Sending…" : "Send project details"}
                       </button>
-                      <button type="button" className="btn btn-outline-primary btn-lg ms-2" onClick={copyDetails}>
-                        <i className="bx bx-copy me-1" aria-hidden="true"></i>
-                        Copy details
-                      </button>
-                      <p className="fs-sm text-body-secondary pt-2 mb-0">{note}</p>
+                      <p className="fs-sm text-body-secondary pt-2 mb-0" aria-live="polite">{note}</p>
                     </div>
                   </div>
                 </form>
