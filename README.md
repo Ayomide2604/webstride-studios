@@ -5,6 +5,10 @@ Bootstrap template design: Silicon agency landing structure and components
 (navbar with light/dark mode switch, hero, cards, accordion FAQ, footer),
 using Silicon's own theme CSS (`public/assets/css/theme.min.css`) and
 Boxicons, with Webstride brand overrides in `app/globals.css`.
+Bootstrap 5 is installed as an npm dependency (`bootstrap` in
+`package.json`) and its CSS is imported in `app/layout.tsx` before the
+brand overrides; Silicon's theme CSS loads after it, so Silicon
+components win where they overlap.
 Interactions (theme toggle, example tabs, FAQ, plan picker, form) are
 React state in `app/page.tsx` — no jQuery/template JS needed.
 
@@ -14,7 +18,7 @@ Hero preview switches Trades / Salon & barber / Clinic & care examples,
 each with its own logo lockup and photo.
 Pricing: Starter $49/month, Growth $99/month (most popular), Pro
 $149/month, or $499 flat fee — edit in `app/page.tsx` if prices change.
-Contact form opens a pre-filled email to theolowuayo@gmail.com (or copies
+Contact form opens a pre-filled email to webstridestudios@gmail.com (or copies
 the details). Phone shown: 437-685-5676. Light/dark choice persists in
 localStorage; dark mode is a softer deep purple.
 
