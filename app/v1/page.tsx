@@ -257,7 +257,7 @@ export default function Dashboard() {
   async function api(path: string, opts: RequestInit = {}, tok = token) {
     const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) } });
     const data = await r.json().catch(() => ({}));
-    if (r.status === 401) { router.push("/v1/login"); throw new Error("unauthorized"); }
+    if (r.status === 401) { router.push("/v1/login?reason=unauthorized"); throw new Error("unauthorized"); }
     if (!r.ok) throw new Error(data.error || "Request failed");
     return data;
   }
@@ -314,8 +314,14 @@ export default function Dashboard() {
       setHydrated(true);
       const sb = supabaseBrowser();
       if (!sb) { setMsg("Admin not configured: missing NEXT_PUBLIC_SUPABASE_URL / ANON_KEY."); return; }
-      const { data } = await sb.auth.getSession();
-      if (!data.session) { router.push("/v1/login"); return; }
+      let { data } = await sb.auth.getSession();
+      if (!data.session) {
+        // Session may still be settling right after login — refresh once
+        // before bouncing back to the form.
+        const refreshed = await sb.auth.refreshSession().catch(() => null);
+        if (refreshed?.data?.session) data = { session: refreshed.data.session } as typeof data;
+      }
+      if (!data.session) { router.push("/v1/login?reason=unauthorized"); return; }
       setToken(data.session.access_token);
       tokenRef.current = data.session.access_token;
       try {
