@@ -319,7 +319,7 @@ export default function Dashboard() {
         // Session may still be settling right after login — refresh once
         // before bouncing back to the form.
         const refreshed = await sb.auth.refreshSession().catch(() => null);
-        if (refreshed?.data?.session) data = { session: refreshed.data.session } as typeof data;
+        if (refreshed?.data?.session) data = { session: refreshed.data.session } as unknown as typeof data;
       }
       if (!data.session) { router.push("/v1/login?reason=unauthorized"); return; }
       setToken(data.session.access_token);
