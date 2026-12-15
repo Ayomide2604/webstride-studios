@@ -79,7 +79,7 @@ export default function BlogIndex() {
                 </p>
               </div>
               <div className="col-lg-4 text-lg-end">
-                <a href="/#contact" className="btn btn-light btn-lg fw-bold">
+                <a href="/contact" className="btn btn-light btn-lg fw-bold">
                   Get a free quote
                   <i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
                 </a>
