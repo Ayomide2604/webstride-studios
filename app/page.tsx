@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import SiteHeader from "./components/SiteHeader";
+import SiteFooter from "./components/SiteFooter";
 
 type ExampleKey = "trades" | "salon" | "clinic";
 
@@ -7,6 +9,7 @@ const examples: Record<
   ExampleKey,
   {
     label: string;
+    icon: string;
     url: string;
     initials: string;
     color: string;
@@ -22,6 +25,7 @@ const examples: Record<
 > = {
   trades: {
     label: "Trades",
+    icon: "bx-wrench",
     url: "smithplumbing.ca",
     initials: "SP",
     color: "#b45309",
@@ -36,6 +40,7 @@ const examples: Record<
   },
   salon: {
     label: "Salon & barber",
+    icon: "bx-cut",
     url: "glowstudioyeg.ca",
     initials: "GS",
     color: "#7570f5",
@@ -50,6 +55,7 @@ const examples: Record<
   },
   clinic: {
     label: "Clinic & care",
+    icon: "bx-plus-medical",
     url: "riverbendphysio.ca",
     initials: "RP",
     color: "#4741d6",
@@ -101,8 +107,6 @@ const faqs = [
 ];
 
 export default function Home() {
-  const [dark, setDark] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const [example, setExample] = useState<ExampleKey>("trades");
   const [swapping, setSwapping] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
@@ -122,7 +126,6 @@ export default function Home() {
   const [note, setNote] = useState("Send your details and we'll reply with next steps and a quote.");
 
   useEffect(() => {
-    setDark(document.documentElement.getAttribute("data-bs-theme") === "dark");
     const els = document.querySelectorAll(".reveal");
     const io = new IntersectionObserver(
       (entries) =>
@@ -134,14 +137,6 @@ export default function Home() {
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
-
-  function toggleTheme(checked: boolean) {
-    setDark(checked);
-    document.documentElement.setAttribute("data-bs-theme", checked ? "dark" : "light");
-    try {
-      localStorage.setItem("theme", checked ? "dark" : "light");
-    } catch {}
-  }
 
   function setExampleKey(key: ExampleKey) {
     if (key === example) return;
@@ -171,7 +166,7 @@ export default function Home() {
   function projectText() {
     const est = estimate();
     return (
-      "Hi Ayomide,\n\nI would like a website for my business.\n\n" +
+      "Hi Michael,\n\nI would like a website for my business.\n\n" +
       `Name: ${form.name.trim()}\n` +
       `Business: ${form.business.trim()}\n` +
       `Email: ${form.email.trim()}\n` +
@@ -246,50 +241,7 @@ export default function Home() {
 
   return (
     <>
-      {/* Navbar (Silicon) */}
-      <header className="header navbar navbar-expand-lg fixed-top shadow-sm">
-        <div className="container">
-          <a href="#top" className="navbar-brand pe-sm-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/img/logo.svg" width={146} height={48} alt="Webstride Studios logo" className="brand-logo logo-light-variant" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/img/logo-light.svg" width={146} height={48} alt="Webstride Studios logo" className="brand-logo logo-dark-variant" />
-          </a>
-          <div className="form-check form-switch mode-switch pe-lg-1 ms-auto me-4">
-            <input
-              type="checkbox"
-              className="form-check-input"
-              id="theme-mode"
-              checked={dark}
-              onChange={(e) => toggleTheme(e.target.checked)}
-            />
-            <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">Light</label>
-            <label className="form-check-label d-none d-sm-block" htmlFor="theme-mode">Dark</label>
-          </div>
-          <button
-            type="button"
-            className="navbar-toggler"
-            aria-controls="navbarNav"
-            aria-expanded={navOpen}
-            aria-label="Toggle navigation"
-            onClick={() => setNavOpen(!navOpen)}
-          >
-            <span className="navbar-toggler-icon"></span>
-          </button>
-          <nav className={`collapse navbar-collapse${navOpen ? " show" : ""}`} id="navbarNav">
-            <ul className="navbar-nav navbar-nav-scroll me-auto" style={{ ["--si-scroll-height" as string]: "520px" }}>
-              <li className="nav-item"><a href="#services" className="nav-link" onClick={() => setNavOpen(false)}>Services</a></li>
-              <li className="nav-item"><a href="#process" className="nav-link" onClick={() => setNavOpen(false)}>Process</a></li>
-              <li className="nav-item"><a href="#pricing" className="nav-link" onClick={() => setNavOpen(false)}>Pricing</a></li>
-              <li className="nav-item"><a href="#faq" className="nav-link" onClick={() => setNavOpen(false)}>FAQ</a></li>
-              <li className="nav-item"><a href="#contact" className="nav-link" onClick={() => setNavOpen(false)}>Contact</a></li>
-            </ul>
-            <a href="#contact" className="btn btn-primary btn-sm fs-sm rounded d-none d-lg-inline-flex">
-              <i className="bx bx-rocket fs-5 lh-1 me-1"></i>&nbsp;Start your website
-            </a>
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main id="top">
         {/* Hero */}
@@ -298,6 +250,7 @@ export default function Home() {
             <div className="row align-items-center g-5">
               <div className="col-lg-6">
                 <span className="badge bg-primary bg-opacity-10 text-primary fs-sm mb-3">
+                  <i className="bx bx-map-pin me-1" aria-hidden="true"></i>
                   Edmonton web design for local businesses
                 </span>
                 <h1 className="display-4 fw-bold mb-3">
@@ -310,8 +263,8 @@ export default function Home() {
                   without the big-agency price tag.
                 </p>
                 <div className="d-flex flex-column flex-sm-row gap-3 pt-2">
-                  <a href="#pricing" className="btn btn-primary btn-lg">See plans from $49/month</a>
-                  <a href="#contact" className="btn btn-outline-primary btn-lg">Get a free quote</a>
+                  <a href="#pricing" className="btn btn-primary btn-lg"><i className="bx bx-purchase-tag me-1" aria-hidden="true"></i>See plans from $49/month</a>
+                  <a href="#contact" className="btn btn-outline-primary btn-lg"><i className="bx bx-message-dots me-1" aria-hidden="true"></i>Get a free quote</a>
                 </div>
                 <ul className="check-list pt-4 mb-0">
                   <li>Mobile-friendly design that loads fast</li>
@@ -331,6 +284,7 @@ export default function Home() {
                       onClick={() => setExampleKey(k)}
                       className={`btn btn-sm ${example === k ? "btn-primary" : "btn-outline-primary"}`}
                     >
+                      <i className={`bx ${examples[k].icon} me-1`} aria-hidden="true"></i>
                       {examples[k].label}
                     </button>
                   ))}
@@ -356,8 +310,8 @@ export default function Home() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img className="preview-photo rounded-3 mb-3" src={ex.photo} width={1920} height={1282} alt={ex.alt} />
                     <div className="d-flex flex-wrap gap-2 mb-3">
-                      <span className="badge bg-primary bg-opacity-10 text-primary">{ex.open}</span>
-                      <span className="badge bg-secondary bg-opacity-10 text-body">{ex.rating}</span>
+                      <span className="badge bg-primary bg-opacity-10 text-primary"><i className="bx bx-time me-1" aria-hidden="true"></i>{ex.open}</span>
+                      <span className="badge bg-secondary bg-opacity-10 text-body"><i className="bx bx-star me-1" aria-hidden="true"></i>{ex.rating}</span>
                     </div>
                     <p className="mb-2">{ex.tagline}</p>
                     <ul className="check-list mb-0">
@@ -378,7 +332,7 @@ export default function Home() {
         {/* Services */}
         <section className="container py-5" id="services">
           <div className="text-center pb-4 reveal">
-            <h2 className="h1">What we build</h2>
+            <h2 className="h1"><i className="bx bx-layout me-2 text-primary" aria-hidden="true"></i>What we build</h2>
             <p className="fs-lg text-body-secondary mb-0">
               Everything a local business needs to look professional online.
             </p>
@@ -388,6 +342,9 @@ export default function Home() {
               ["bx-layout", "Business websites", "A clean, modern site with your services, photos, hours, reviews and contact details — easy to read on any phone."],
               ["bx-calendar-check", "Booking & quote forms", "Let customers request appointments or quotes right from your site, so enquiries land in your inbox ready to answer."],
               ["bx-map", "Google-ready setup", "Help with your Google Business Profile and the basics that help nearby customers find you in search and maps."],
+              ["bx-credit-card", "Payments & e-commerce", "Take deposits, sell products, or accept card payments online — set up properly and securely."],
+              ["bx-refresh", "Updates & support", "Price changes, new photos, seasonal offers — on a monthly plan we keep your site current for you."],
+              ["bx-palette", "Logo & content help", "No logo or photos yet? We'll help you pull together a clean look and words that sound like you."],
             ].map(([icon, title, text]) => (
               <div className="col-md-4 reveal" key={title}>
                 <div className="card h-100 border-0 shadow-sm">
@@ -418,11 +375,12 @@ export default function Home() {
             </div>
             <div className="col-lg-6 reveal">
               <span className="badge bg-primary bg-opacity-10 text-primary fs-sm mb-3">
+                <i className="bx bx-user me-1" aria-hidden="true"></i>
                 About Webstride Studios
               </span>
               <h2 className="h1 pb-2">Local, personal, and easy to work with</h2>
               <p className="text-body-secondary">
-                I&apos;m Ayomide, the owner of Webstride Studios here in Edmonton. I work
+                I&apos;m Michael Olowu, the founder of Webstride Studios here in Edmonton. I work
                 directly with local business owners — no account managers, no jargon. You
                 tell me about your business, I design and build your site, and I keep it
                 updated so you can focus on your customers.
@@ -432,7 +390,7 @@ export default function Home() {
                 <li>Clear monthly pricing, or pay once if you prefer</li>
                 <li>Built for trades, salons, clinics and neighbourhood businesses</li>
               </ul>
-              <a href="#contact" className="btn btn-primary">Talk to Ayomide</a>
+              <a href="#contact" className="btn btn-primary"><i className="bx bx-message-dots me-1" aria-hidden="true"></i>Talk to Michael</a>
             </div>
           </div>
         </section>
@@ -440,20 +398,23 @@ export default function Home() {
         {/* Process */}
         <section className="container py-5" id="process">
           <div className="text-center pb-4 reveal">
-            <h2 className="h1">How it works</h2>
+            <h2 className="h1"><i className="bx bx-list-check me-2 text-primary" aria-hidden="true"></i>How it works</h2>
             <p className="fs-lg text-body-secondary mb-0">
               Four simple steps from first chat to live website.
             </p>
           </div>
           <div className="row g-4">
             {[
-              ["1", "Tell us about your business", "A short chat about your services, customers and what you want the site to do."],
-              ["2", "See a design concept", "We mock up your homepage with your logo and photos so you can picture the finished site."],
-              ["3", "We build and refine", "Your pages, forms and details are built out, then adjusted with your feedback."],
-              ["4", "Go live and grow", "Your site launches, and on a monthly plan we handle hosting and updates for you."],
-            ].map(([n, title, text]) => (
+              ["1", "bx-chat", "Tell us about your business", "A short chat about your services, customers and what you want the site to do."],
+              ["2", "bx-palette", "See a design concept", "We mock up your homepage with your logo and photos so you can picture the finished site."],
+              ["3", "bx-code-alt", "We build and refine", "Your pages, forms and details are built out, then adjusted with your feedback."],
+              ["4", "bx-rocket", "Go live and grow", "Your site launches, and on a monthly plan we handle hosting and updates for you."],
+            ].map(([n, icon, title, text]) => (
               <div className="col-md-6 col-lg-3 reveal" key={n}>
-                <div className="step-num mb-3">{n}</div>
+                <div className="d-flex align-items-center gap-2 mb-3">
+                  <div className="step-num">{n}</div>
+                  <span className="service-icon step-icon"><i className={`bx ${icon}`} aria-hidden="true"></i></span>
+                </div>
                 <h3 className="h5">{title}</h3>
                 <p className="text-body-secondary">{text}</p>
               </div>
@@ -464,7 +425,7 @@ export default function Home() {
         {/* Pricing */}
         <section className="container py-5" id="pricing">
           <div className="text-center pb-4 reveal">
-            <h2 className="h1">Simple monthly plans</h2>
+            <h2 className="h1"><i className="bx bx-purchase-tag me-2 text-primary" aria-hidden="true"></i>Simple monthly plans</h2>
             <p className="fs-lg text-body-secondary mb-0">
               Pick a plan that fits your business. Prefer to pay once? See the flat-fee option below.
             </p>
@@ -473,7 +434,7 @@ export default function Home() {
             <div className="col-md-4 reveal">
               <div className="card plan-card h-100 border shadow-sm">
                 <div className="card-body p-4 d-flex flex-column">
-                  <h3 className="h5 text-uppercase text-body-secondary">Starter</h3>
+                  <h3 className="h5 text-uppercase text-body-secondary"><i className="bx bx-rocket me-1 text-primary" aria-hidden="true"></i>Starter</h3>
                   <div className="display-6 fw-bold">
                     $49<span className="fs-6 text-body-secondary fw-normal">/month</span>
                   </div>
@@ -494,8 +455,8 @@ export default function Home() {
               <div className="card plan-card h-100 border-0 shadow" style={{ outline: "2px solid #7570f5" }}>
                 <div className="card-body p-4 d-flex flex-column">
                   <div className="d-flex align-items-center justify-content-between">
-                    <h3 className="h5 text-uppercase text-body-secondary mb-0">Growth</h3>
-                    <span className="badge bg-primary" style={{ color: "#010101" }}>Most popular</span>
+                    <h3 className="h5 text-uppercase text-body-secondary mb-0"><i className="bx bx-trending-up me-1 text-primary" aria-hidden="true"></i>Growth</h3>
+                    <span className="badge bg-primary" style={{ color: "#010101" }}><i className="bx bx-star me-1" aria-hidden="true"></i>Most popular</span>
                   </div>
                   <div className="display-6 fw-bold pt-2">
                     $99<span className="fs-6 text-body-secondary fw-normal">/month</span>
@@ -516,7 +477,7 @@ export default function Home() {
             <div className="col-md-4 reveal">
               <div className="card plan-card h-100 border shadow-sm">
                 <div className="card-body p-4 d-flex flex-column">
-                  <h3 className="h5 text-uppercase text-body-secondary">Pro</h3>
+                  <h3 className="h5 text-uppercase text-body-secondary"><i className="bx bx-badge-check me-1 text-primary" aria-hidden="true"></i>Pro</h3>
                   <div className="display-6 fw-bold">
                     $149<span className="fs-6 text-body-secondary fw-normal">/month</span>
                   </div>
@@ -535,12 +496,14 @@ export default function Home() {
           </div>
           <div className="text-center pt-4 reveal">
             <p className="fs-lg mb-2">
+              <i className="bx bx-wallet me-1 text-primary" aria-hidden="true"></i>
               Prefer to pay once? <strong>$499 flat fee</strong> for a starter website.
             </p>
             <button type="button" className="btn btn-outline-primary" onClick={() => choosePlan("Flat fee — $499 one-time")}>
               Choose the flat fee
             </button>
             <p className="fs-sm text-body-secondary pt-3 mb-0">
+              <i className="bx bx-check-shield me-1" aria-hidden="true"></i>
               Exact scope and terms are confirmed in your written quote before any work begins.
             </p>
           </div>
@@ -551,7 +514,7 @@ export default function Home() {
           <div className="row justify-content-center">
             <div className="col-lg-8">
               <div className="text-center pb-4 reveal">
-                <h2 className="h1">Frequently asked questions</h2>
+                <h2 className="h1"><i className="bx bx-help-circle me-2 text-primary" aria-hidden="true"></i>Frequently asked questions</h2>
               </div>
               <div className="accordion reveal">
                 {faqs.map((f, i) => (
@@ -576,12 +539,47 @@ export default function Home() {
           </div>
         </section>
 
+        {/* Blog teaser */}
+        <section className="container pb-5">
+          <div className="d-flex flex-wrap align-items-end justify-content-between gap-3 pb-4 reveal">
+            <div>
+              <h2 className="h1 mb-1"><i className="bx bx-news me-2 text-primary" aria-hidden="true"></i>From the blog</h2>
+              <p className="fs-lg text-body-secondary mb-0">
+                Plain-English advice on websites and getting found online.
+              </p>
+            </div>
+            <a href="/blog" className="btn btn-outline-primary">
+              Read all articles<i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
+            </a>
+          </div>
+          <div className="row g-4">
+            {[
+              ["bx-globe", "Getting started", "Does your Edmonton business need a website in 2026?", "/blog/does-your-edmonton-business-need-a-website-2026"],
+              ["bx-group", "Marketing basics", "Website vs. Facebook page: what actually brings customers?", "/blog/website-vs-facebook-page"],
+              ["bx-wallet", "Pricing", "How much does a small business website cost in Edmonton?", "/blog/how-much-does-a-small-business-website-cost-edmonton"],
+            ].map(([icon, category, title, href]) => (
+              <div className="col-md-4 reveal" key={href}>
+                <a href={href} className="card blog-teaser-card h-100 border-0 shadow-sm text-decoration-none">
+                  <div className="card-body p-4">
+                    <div className="service-icon mb-3"><i className={`bx ${icon}`} aria-hidden="true"></i></div>
+                    <p className="blog-meta mb-1">{category}</p>
+                    <h3 className="h5 blog-card-title">{title}</h3>
+                    <span className="blog-read-more">
+                      Read article<i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
+                    </span>
+                  </div>
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Contact */}
         <section className="container pb-5" id="contact">
           <div className="card border-0 shadow overflow-hidden reveal">
             <div className="row g-0">
               <div className="col-lg-5 p-4 p-lg-5" style={{ background: "#7570f5", color: "#010101" }}>
-                <h2 className="h1" style={{ color: "#010101" }}>Start your project</h2>
+                <h2 className="h1" style={{ color: "#010101" }}><i className="bx bx-rocket me-2" aria-hidden="true"></i>Start your project</h2>
                 <p>Tell us a little about your business and we&apos;ll reply with next steps and a quote.</p>
                 <p className="mb-2">
                   <i className="bx bx-envelope me-2"></i>
@@ -595,7 +593,9 @@ export default function Home() {
                     437-685-5676
                   </a>
                 </p>
-                <p className="mb-0"><i className="bx bx-map me-2"></i>Edmonton, Alberta</p>
+                <p className="mb-2"><i className="bx bx-map-pin me-2"></i>Edmonton, Alberta</p>
+                <p className="mb-2"><i className="bx bx-user me-2"></i>Michael Olowu, founder</p>
+                <p className="mb-0"><i className="bx bx-time me-2"></i>Replies within 1 business day</p>
               </div>
               <div className="col-lg-7 p-4 p-lg-5">
                 <form onSubmit={submit} noValidate>
@@ -730,9 +730,11 @@ export default function Home() {
                         </div>
                       )}
                       <button type="submit" className="btn btn-primary btn-lg" disabled={status === "sending"}>
+                        <i className="bx bx-send me-1" aria-hidden="true"></i>
                         {status === "sending" ? "Sending…" : "Send project details"}
                       </button>
                       <button type="button" className="btn btn-outline-primary btn-lg ms-2" onClick={copyDetails}>
+                        <i className="bx bx-copy me-1" aria-hidden="true"></i>
                         Copy details
                       </button>
                       <p className="fs-sm text-body-secondary pt-2 mb-0">{note}</p>
@@ -745,51 +747,7 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="footer pt-5 pb-4" style={{ background: "rgba(117,112,245,.08)" }}>
-        <div className="container">
-          <div className="row g-4">
-            <div className="col-lg-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/img/logo.svg" width={170} height={56} loading="lazy" alt="Webstride Studios logo" className="footer-logo logo-light-variant mb-3" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/img/logo-light.svg" width={170} height={56} loading="lazy" alt="Webstride Studios logo" className="footer-logo logo-dark-variant mb-3" />
-              <p className="text-body-secondary mb-0">
-                Modern websites for Edmonton local businesses — trades, salons, clinics and
-                more. Plans from $49/month or a $499 flat fee.
-              </p>
-            </div>
-            <div className="col-6 col-lg-2">
-              <h3 className="h6 text-uppercase">Explore</h3>
-              <ul className="nav flex-column">
-                <li className="nav-item"><a href="#services" className="nav-link px-0">Services</a></li>
-                <li className="nav-item"><a href="#process" className="nav-link px-0">Process</a></li>
-                <li className="nav-item"><a href="#pricing" className="nav-link px-0">Pricing</a></li>
-                <li className="nav-item"><a href="#faq" className="nav-link px-0">FAQ</a></li>
-              </ul>
-            </div>
-            <div className="col-6 col-lg-2">
-              <h3 className="h6 text-uppercase">Plans</h3>
-              <ul className="nav flex-column">
-                <li className="nav-item"><a href="#pricing" className="nav-link px-0">Starter — $49/mo</a></li>
-                <li className="nav-item"><a href="#pricing" className="nav-link px-0">Growth — $99/mo</a></li>
-                <li className="nav-item"><a href="#pricing" className="nav-link px-0">Pro — $149/mo</a></li>
-                <li className="nav-item"><a href="#pricing" className="nav-link px-0">Flat fee — $499</a></li>
-              </ul>
-            </div>
-            <div className="col-lg-3">
-              <h3 className="h6 text-uppercase">Contact</h3>
-              <p className="mb-1"><a href="mailto:webstridestudios@gmail.com">webstridestudios@gmail.com</a></p>
-              <p className="mb-1"><a href="tel:+14376855676">437-685-5676</a></p>
-              <p className="text-body-secondary mb-0">Edmonton, Alberta, Canada</p>
-            </div>
-          </div>
-          <hr className="my-4" />
-          <p className="fs-sm text-body-secondary mb-0">
-            © {new Date().getFullYear()} Webstride Studios. All rights reserved.
-          </p>
-        </div>
-      </footer>
+      <SiteFooter />
 
       <a href="#top" className="btn-scroll-top" aria-label="Back to top">
         <span className="btn-scroll-top-tooltip text-muted fs-sm me-2">Top</span>
