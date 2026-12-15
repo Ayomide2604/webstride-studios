@@ -16,6 +16,49 @@ const smallBtn: React.CSSProperties = { borderRadius: 999, padding: "6px 14px", 
 const dangerBtn: React.CSSProperties = { ...smallBtn, border: "2px solid #dc2626", color: "#dc2626" };
 const warnBox: React.CSSProperties = { background: "#fef2f2", border: "2px solid #dc2626", color: "#991b1b", borderRadius: 14, padding: "13px 16px", fontWeight: 700, fontSize: 15, lineHeight: 1.5 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Lead origin: contact_form (website) vs outbound_email (cold outreach).
+const leadSources = ["contact_form", "outbound_email", "manual", "other"];
+const sourceLabels: Record<string, string> = {
+  contact_form: "🌐 Contact form", outbound_email: "📣 Outbound email", manual: "✏️ Manual", other: "• Other",
+};
+const sourceColors: Record<string, string> = {
+  contact_form: "#0ea5e9", outbound_email: "#f59e0b", manual: "#7570f5", other: "#9ca3af",
+};
+const planOptions = ["Starter — $49/month", "Growth — $99/month", "Pro — $149/month", "Flat fee — $499 one-time"];
+const emptyLeadForm = { name: "", business: "", email: "", phone: "", business_type: "", plan: "", estimate: "", source: "outbound_email", status: "contacted", message: "", notes: "" };
+function leadSource(l: Lead) { return l.source || "contact_form"; }
+function SourceBadge({ lead }: { lead: Lead }) {
+  const s = leadSource(lead);
+  return <span style={{ background: sourceColors[s] || "#9ca3af", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{sourceLabels[s] || s}</span>;
+}
+function LeadFields({ form, setForm }: { form: any; setForm: (f: any) => void }) {
+  const set = (k: string, v: string) => setForm({ ...form, [k]: v });
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <input placeholder="Business name *" value={form.business} onChange={(e) => set("business", e.target.value)} style={input} />
+        <input placeholder="Contact name (edit once verified)" value={form.name} onChange={(e) => set("name", e.target.value)} style={input} />
+        <input placeholder="Email *" value={form.email} onChange={(e) => set("email", e.target.value)} style={input} />
+        <input placeholder="Phone" value={form.phone} onChange={(e) => set("phone", e.target.value)} style={input} />
+        <input placeholder="Business type / trade (e.g. plumbing)" value={form.business_type} onChange={(e) => set("business_type", e.target.value)} style={input} />
+        <input placeholder="Estimate $ (optional)" inputMode="decimal" value={form.estimate} onChange={(e) => set("estimate", e.target.value)} style={input} />
+        <select value={form.plan} onChange={(e) => set("plan", e.target.value)} style={input}>
+          <option value="">No plan yet</option>
+          {planOptions.map((pl) => <option key={pl} value={pl}>{pl}</option>)}
+          {form.plan && !planOptions.includes(form.plan) ? <option value={form.plan}>{form.plan}</option> : null}
+        </select>
+        <select value={form.source} onChange={(e) => set("source", e.target.value)} style={input} aria-label="Lead source">
+          {leadSources.map((s) => <option key={s} value={s}>{sourceLabels[s]}</option>)}
+        </select>
+        <select value={form.status} onChange={(e) => set("status", e.target.value)} style={input} aria-label="Lead status">
+          {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+      <textarea placeholder="Message / hook (optional)" value={form.message} onChange={(e) => set("message", e.target.value)} rows={3} style={{ ...input, resize: "vertical" }} />
+      <textarea placeholder="Private notes (optional)" value={form.notes} onChange={(e) => set("notes", e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
+    </div>
+  );
+}
 function suppressionWarning(entry: any) {
   const date = new Date(entry.created_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
   return entry.reason === "unsubscribe"
@@ -35,6 +78,13 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [showAdd, setShowAdd] = useState(false);
+  const [addForm, setAddForm] = useState<any>({ ...emptyLeadForm });
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState<any>({ ...emptyLeadForm });
+  const [savingEdit, setSavingEdit] = useState(false);
   const [selected, setSelected] = useState<Lead | null>(null);
   const [notes, setNotes] = useState("");
   const [msg, setMsg] = useState("");
@@ -137,12 +187,13 @@ export default function Dashboard() {
   const filtered = leads.filter((l) =>
     (statusFilter === "all" || l.status === statusFilter) &&
     (planFilter === "all" || l.plan === planFilter) &&
-    (`${l.name} ${l.business} ${l.email}`.toLowerCase().includes(search.toLowerCase()))
+    (sourceFilter === "all" || leadSource(l) === sourceFilter) &&
+    (`${l.name} ${l.business} ${l.email} ${l.business_type || ""}`.toLowerCase().includes(search.toLowerCase()))
   );
 
   function pickLead(l: Lead) {
-    setSelected(l); setNotes(l.notes || ""); setTo(l.email);
-    const p = { ...prospect, name: l.name || "", business: l.business || "", trade: l.type || prospect.trade };
+    setSelected(l); setNotes(l.notes || ""); setTo(l.email); setEditing(false);
+    const p = { ...prospect, name: l.name || "", business: l.business || "", trade: l.business_type || l.type || prospect.trade };
     setProspect(p);
     applyTemplate(templateId, l, p);
   }
@@ -156,7 +207,7 @@ export default function Dashboard() {
       business: p.business || l?.business,
       plan: l?.plan,
       estimate: l?.estimate ? `$${l.estimate}` : undefined,
-      trade: p.trade || l?.type,
+      trade: p.trade || l?.business_type || l?.type,
       city: p.city,
       mockup_link: p.mockup_link,
     };
@@ -172,7 +223,7 @@ export default function Dashboard() {
   }
   function replyToLead(l: Lead) {
     setSelected(l); setNotes(l.notes || ""); setTo(l.email);
-    setProspect({ ...prospect, name: l.name || "", business: l.business || "", trade: l.type || prospect.trade });
+    setProspect({ ...prospect, name: l.name || "", business: l.business || "", trade: l.business_type || l.type || prospect.trade });
     setTemplateId("custom");
     setSubject(`Re: Your website enquiry — ${l.business}`);
     setBody(`Hi ${(l.name || "there").split(" ")[0]},\n\n\n\n— Michael\nWebstride Studios`);
@@ -185,7 +236,7 @@ export default function Dashboard() {
       business: prospect.business || selected?.business,
       plan: selected?.plan,
       estimate: selected?.estimate ? `$${selected.estimate}` : undefined,
-      trade: prospect.trade || selected?.type,
+      trade: prospect.trade || selected?.business_type || selected?.type,
       city: prospect.city,
       mockup_link: prospect.mockup_link,
     };
@@ -199,6 +250,43 @@ export default function Dashboard() {
     setLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
     setStatsLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
     setSelected(d.lead); setMsg("Saved ✓");
+  }
+  async function addLead() {
+    setAdding(true); setMsg("");
+    try {
+      const d = await api("/api/admin/leads", { method: "POST", body: JSON.stringify(addForm) });
+      setLeads((ls) => [d.lead, ...ls]);
+      setStatsLeads((ls) => [d.lead, ...ls]);
+      setCounts((c) => ({ ...c, active: c.active + 1 }));
+      setAddForm({ ...emptyLeadForm });
+      setShowAdd(false);
+      if (view !== "active") setView("active");
+      pickLead(d.lead);
+      setMsg(d.warning || `➕ Added ${d.lead.business} (${sourceLabels[leadSource(d.lead)] || leadSource(d.lead)})`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setAdding(false);
+  }
+  function startEdit(l: Lead) {
+    setEditForm({
+      name: l.name || "", business: l.business || "", email: l.email || "", phone: l.phone || "",
+      business_type: l.business_type || "", plan: l.plan || "",
+      estimate: l.estimate ?? "", source: leadSource(l), status: l.status || "new",
+      message: l.message || "", notes: l.notes || "",
+    });
+    setEditing(true);
+  }
+  async function saveEdit() {
+    if (!selected) return;
+    setSavingEdit(true); setMsg("");
+    try {
+      const d = await api("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id: selected.id, ...editForm }) });
+      setLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
+      setStatsLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
+      setSelected(d.lead); setNotes(d.lead.notes || ""); setTo(d.lead.email);
+      setEditing(false);
+      setMsg(d.warning || `Saved ${d.lead.business} ✓`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setSavingEdit(false);
   }
   async function switchView(v: "active" | "archived") {
     if (v === view) return;
@@ -325,7 +413,20 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 18, alignItems: "start" }}>
           {/* Leads */}
           <section style={card}>
-            <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>Leads</h2>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <h2 style={{ margin: 0, fontSize: 19 }}>Leads</h2>
+              <button onClick={() => setShowAdd((s) => !s)} style={btn}>{showAdd ? "✕ Close" : "+ Add lead"}</button>
+            </div>
+            {showAdd ? (
+              <div style={{ background: "#f5f4ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+                <p style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, color: "#5a55d6" }}>➕ Add a lead manually — e.g. an outbound prospect, so replies are tracked here. Business + email required; contact name can be edited later once verified.</p>
+                <LeadFields form={addForm} setForm={setAddForm} />
+                <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+                  <button onClick={addLead} disabled={adding} style={{ ...btn, opacity: adding ? 0.6 : 1 }}>{adding ? "Adding…" : "+ Add lead"}</button>
+                  <button onClick={() => setShowAdd(false)} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Cancel</button>
+                </div>
+              </div>
+            ) : null}
             <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
               {([["active", `👥 Active (${counts.active})`], ["archived", `🗄 Archived (${counts.archived})`]] as const).map(([v, label]) => (
                 <button key={v} onClick={() => switchView(v)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: view === v ? "#7570f5" : "#fff", color: view === v ? "#fff" : "#5a55d6" }}>{label}</button>
@@ -341,15 +442,20 @@ export default function Dashboard() {
                 <option value="all">All plans</option>
                 {plans.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
+              <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} style={input} aria-label="Filter by source">
+                <option value="all">All sources</option>
+                {leadSources.map((s) => <option key={s} value={s}>{sourceLabels[s]}</option>)}
+              </select>
             </div>
             {filtered.length === 0 ? <p style={{ color: "#7a7794" }}>{view === "archived" ? "No archived leads." : "No leads match."}</p> : filtered.map((l) => (
               <div key={l.id} style={{ background: selected?.id === l.id ? "#eceaff" : "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10 }}>
                 <button onClick={() => pickLead(l)} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}>
                   <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
-                  <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>
+                  <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>{" "}
+                  <SourceBadge lead={l} />
                   {l.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🗄 Archived</span></> : null}
                   {suppressedByEmail.has(String(l.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🚫 Unsubscribed</span></> : null}
-                  <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString()}` : ""}</div>
+                  <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name}{l.business_type ? ` · ${l.business_type}` : ""} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString()}` : ""}</div>
                 </button>
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                   <button disabled={busyId === l.id} onClick={() => setArchived(l, !l.archived_at)} style={{ ...smallBtn, opacity: busyId === l.id ? 0.5 : 1 }}>{l.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
@@ -363,14 +469,26 @@ export default function Dashboard() {
           <section style={{ display: "grid", gap: 18 }}>
             {selected ? (
               <div style={card}>
-                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}{selected.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🗄 Archived</span></> : null}{suppressedByEmail.has(String(selected.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🚫 Unsubscribed</span></> : null}</h2>
+                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}{" "}<SourceBadge lead={selected} />{selected.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🗄 Archived</span></> : null}{suppressedByEmail.has(String(selected.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🚫 Unsubscribed</span></> : null}</h2>
                 {suppressedByEmail.has(String(selected.email).toLowerCase()) ? <div style={{ ...warnBox, marginBottom: 14 }}>{suppressionWarning(suppressedByEmail.get(String(selected.email).toLowerCase()))}</div> : null}
                 <p style={{ color: "#3d3a52", lineHeight: 1.7, margin: "0 0 14px", fontSize: 15 }}>
                   👤 {selected.name}<br />✉️ {selected.email}{selected.phone ? <><br />📞 {selected.phone}</> : null}
+                  {selected.business_type ? <><br />🔧 {selected.business_type}</> : null}
                   <br />📦 {selected.plan || "—"}{selected.estimate ? ` · Est. $${selected.estimate}` : ""}
+                  <br />🧭 Source: {sourceLabels[leadSource(selected)] || leadSource(selected)}
                   {selected.extras?.length ? <><br />✨ {selected.extras.join(", ")}</> : null}
                 </p>
                 {selected.message ? <div style={{ background: "#f5f4ff", borderRadius: 14, padding: "14px 16px", marginBottom: 16, whiteSpace: "pre-line", fontSize: 15, lineHeight: 1.6 }}>{selected.message}</div> : null}
+                {editing ? (
+                  <div style={{ background: "#f5f4ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: 14, marginBottom: 16 }}>
+                    <p style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, color: "#5a55d6" }}>✏️ Edit lead details — update the contact name and info once verified.</p>
+                    <LeadFields form={editForm} setForm={setEditForm} />
+                    <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+                      <button onClick={saveEdit} disabled={savingEdit} style={{ ...btn, opacity: savingEdit ? 0.6 : 1 }}>{savingEdit ? "Saving…" : "Save changes"}</button>
+                      <button onClick={() => setEditing(false)} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Cancel</button>
+                    </div>
+                  </div>
+                ) : null}
                 <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>STATUS</label>
                 <select value={selected.status} onChange={(e) => updateLead({ status: e.target.value })} style={{ ...input, margin: "6px 0 14px" }}>
                   {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -379,6 +497,7 @@ export default function Dashboard() {
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} style={{ ...input, margin: "6px 0 12px", resize: "vertical" }} placeholder="Private notes…" />
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                   <button onClick={() => replyToLead(selected)} style={btn}>↩️ Reply by email</button>
+                  <button onClick={() => startEdit(selected)} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>✏️ Edit lead</button>
                   <button onClick={() => updateLead({ notes })} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Save notes</button>
                   <button disabled={busyId === selected.id} onClick={() => setArchived(selected, !selected.archived_at)} style={{ ...smallBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>{selected.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
                   <button disabled={busyId === selected.id} onClick={() => deleteLead(selected)} style={{ ...dangerBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>🗑 Delete</button>
