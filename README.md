@@ -146,3 +146,35 @@ depend on the `Post` shape exported from `app/lib/posts.ts`.
 Public-facing name: the site uses just **Michael**
 (founder) everywhere. Contact email everywhere:
 **info@webstridestudios.ca**.
+
+## Branded emails + admin dashboard
+
+Contact-form emails are modern branded React Email templates
+(`app/emails/LeadAlertEmail.tsx`, `ClientAutoReplyEmail.tsx`), sent via
+Resend from `info@webstridestudios.ca`. Logo URL lives in
+`app/emails/theme.ts` — update it to `https://www.webstridestudios.ca/logo.svg`
+once the domain move is live.
+
+### Admin dashboard (secret path — do not link publicly)
+
+- Login: **https://www.webstridestudios.ca/v1/login**
+- Dashboard: **https://www.webstridestudios.ca/v1**
+- No public nav/footer login link. A subtle "Dashboard" link appears in
+  header/footer only when signed in as the admin. `/v1` is noindex +
+  robots-disallowed. Real security is Supabase Auth + server allowlist
+  (`ADMIN_EMAIL`, default webstridestudios@gmail.com); the secret path is
+  obscurity only.
+
+Setup:
+1. Supabase → SQL Editor → run `supabase/admin.sql` (notes/updated_at +
+   email_log table).
+2. Supabase → Project Settings → API Keys → copy the **anon/public** key.
+   Add to Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL` (same project URL),
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ADMIN_EMAIL=webstridestudios@gmail.com`.
+   Redeploy.
+3. Supabase → Authentication → Users → **Add user**: create
+   webstridestudios@gmail.com with a strong password (this is the
+   dashboard login). Then Authentication → Providers/Settings: **disable
+   public sign-ups** so nobody else can register.
+4. Go to /v1/login, sign in, manage leads and send templated emails
+   (follow-up, quote, welcome, payment reminder) from info@.
