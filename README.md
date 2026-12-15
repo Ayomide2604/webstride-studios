@@ -20,8 +20,9 @@ Pricing: Starter $49/month, Growth $99/month (most popular), Pro
 $149/month, or $499 flat fee — edit in `app/page.tsx` if prices change.
 Contact form posts to `/api/contact`, which saves the lead in Supabase
 and emails an alert to webstridestudios@gmail.com via Resend (plus an
-auto-reply to the client); if the API fails it falls back to a
-pre-filled email / copy-details. See "Contact form backend" below for
+auto-reply to the client). There is no email-app fallback: on error
+the form asks the visitor to retry or email info@webstridestudios.ca.
+See "Contact form backend" below for
 the one-time setup. Phone shown: 437-685-5676. Light/dark choice
 persists in localStorage; dark mode is a softer deep purple.
 
@@ -101,7 +102,9 @@ One-time setup:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `RESEND_API_KEY`
-   - `CONTACT_EMAIL` = `webstridestudios@gmail.com`
+   - `CONTACT_EMAIL` = `webstridestudios@gmail.com` (server-side lead-alert
+     recipient only — not shown on the site)
+   - `RESEND_FROM` = `Webstride Studios <info@webstridestudios.ca>`
 6. **Redeploy** — Vercel → Deployments → ⋯ on the latest → Redeploy
    (env vars only apply to new deployments), or just push any commit.
 7. **Test** — open the live site, submit the contact form with your
@@ -142,4 +145,4 @@ depend on the `Post` shape exported from `app/lib/posts.ts`.
 
 Public-facing name: the site uses just **Michael**
 (founder) everywhere. Contact email everywhere:
-**webstridestudios@gmail.com**.
+**info@webstridestudios.ca**.
