@@ -4,6 +4,7 @@ import { render } from "@react-email/render";
 import { requireAdmin } from "../auth";
 import AdminTemplateEmail from "../../../emails/AdminTemplateEmail";
 import { leadStatuses } from "../../../lib/adminTemplates";
+import { findSuppression, suppressionBlockMessage } from "../suppressionList";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,6 +22,22 @@ export async function POST(req: NextRequest) {
   const leadId = typeof body.leadId === "string" && body.leadId ? body.leadId : null;
   if (!EMAIL_RE.test(to) || !subject || !text) {
     return NextResponse.json({ ok: false, error: "Recipient, subject and body are required." }, { status: 400 });
+  }
+  // Suppression hard block (CASL): unsubscribed / bounced / complaint
+  // addresses can never be emailed from the composer. No override.
+  // Fail closed if the check cannot run (e.g. suppression.sql not run yet).
+  const suppression = await findSuppression(auth.supabase, to);
+  if (suppression.error) {
+    return NextResponse.json(
+      { ok: false, error: "Could not verify the do-not-email list — run supabase/suppression.sql, then try again. Email NOT sent." },
+      { status: 500 }
+    );
+  }
+  if (suppression.entry) {
+    return NextResponse.json(
+      { ok: false, suppressed: true, entry: suppression.entry, error: suppressionBlockMessage(suppression.entry) },
+      { status: 403 }
+    );
   }
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return NextResponse.json({ ok: false, error: "Resend not configured." }, { status: 500 });
