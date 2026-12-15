@@ -52,9 +52,13 @@ export async function POST(req: NextRequest) {
   });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 502 });
 
-  await auth.supabase.from("email_log").insert({
-    lead_id: leadId, to_email: to, subject, template,
-  });
+  const logRow = { lead_id: leadId, to_email: to, subject, template, body: text };
+  const { error: logError } = await auth.supabase.from("email_log").insert(logRow);
+  if (logError) {
+    // Fail-soft before supabase/email-log-body.sql runs: keep history row.
+    const { body: _b, ...withoutBody } = logRow;
+    await auth.supabase.from("email_log").insert(withoutBody);
+  }
   if (leadId && leadStatuses.includes(body.newStatus)) {
     await auth.supabase.from("leads")
       .update({ status: body.newStatus, updated_at: new Date().toISOString() })
