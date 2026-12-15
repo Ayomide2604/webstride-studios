@@ -29,7 +29,15 @@ const emptyLeadForm = { name: "", business: "", email: "", phone: "", business_t
 function leadSource(l: Lead) { return l.source || "contact_form"; }
 function SourceBadge({ lead }: { lead: Lead }) {
   const s = leadSource(lead);
-  return <span style={{ background: sourceColors[s] || "#9ca3af", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{sourceLabels[s] || s}</span>;
+  const c = sourceColors[s] || "#9ca3af";
+  return <span className="ws-pill" style={{ background: `${c}1f`, color: c, border: `1px solid ${c}55` }}><span style={{ width: 7, height: 7, borderRadius: 999, background: c, display: "inline-block" }} />{sourceLabels[s] || s}</span>;
+}
+function StatusPill({ status }: { status: string }) {
+  const c = statusColors[status] || "#9ca3af";
+  return <span className="ws-pill" style={{ background: `${c}1f`, color: c, border: `1px solid ${c}55` }}><span style={{ width: 7, height: 7, borderRadius: 999, background: c, display: "inline-block" }} />{status.replace("_", " ")}</span>;
+}
+function initials(name: string) {
+  return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
 }
 function LeadFields({ form, setForm }: { form: any; setForm: (f: any) => void }) {
   const set = (k: string, v: string) => setForm({ ...form, [k]: v });
@@ -110,6 +118,9 @@ export default function Dashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "business">("newest");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState<number | "all">(10);
   const [showAdd, setShowAdd] = useState(false);
   const [addForm, setAddForm] = useState<any>({ ...emptyLeadForm });
   const [adding, setAdding] = useState(false);
@@ -248,12 +259,40 @@ export default function Dashboard() {
   }, [historySearch, tab, token]);
 
   const plans = useMemo(() => Array.from(new Set(leads.map((l) => l.plan).filter(Boolean))), [leads]);
-  const filtered = leads.filter((l) =>
-    (statusFilter === "all" || l.status === statusFilter) &&
-    (planFilter === "all" || l.plan === planFilter) &&
-    (sourceFilter === "all" || leadSource(l) === sourceFilter) &&
-    (`${l.name} ${l.business} ${l.email} ${l.business_type || ""}`.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filtered = useMemo(() => {
+    const rows = leads.filter((l) =>
+      (statusFilter === "all" || l.status === statusFilter) &&
+      (planFilter === "all" || l.plan === planFilter) &&
+      (sourceFilter === "all" || leadSource(l) === sourceFilter) &&
+      (`${l.name} ${l.business} ${l.email} ${l.phone || ""} ${l.business_type || ""}`.toLowerCase().includes(search.trim().toLowerCase()))
+    );
+    return [...rows].sort((a, b) =>
+      sortBy === "business"
+        ? String(a.business || "").localeCompare(String(b.business || ""))
+        : sortBy === "oldest"
+          ? new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          : new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [leads, statusFilter, planFilter, sourceFilter, search, sortBy]);
+  const totalPages = perPage === "all" ? 1 : Math.max(1, Math.ceil(filtered.length / perPage));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = filtered.length === 0 ? 0 : perPage === "all" ? 1 : (safePage - 1) * perPage + 1;
+  const pageEnd = perPage === "all" ? filtered.length : Math.min(filtered.length, safePage * perPage);
+  const paginated = perPage === "all" ? filtered : filtered.slice((safePage - 1) * perPage, safePage * perPage);
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const nums = Array.from(new Set([1, safePage - 1, safePage, safePage + 1, totalPages])).filter((n) => n >= 1 && n <= totalPages).sort((a, b) => a - b);
+    const out: (number | "…")[] = [];
+    nums.forEach((n, i) => { if (i && n - nums[i - 1] > 1) out.push("…"); out.push(n); });
+    return out;
+  }, [totalPages, safePage]);
+  const hasActiveFilters = Boolean(search.trim()) || statusFilter !== "all" || planFilter !== "all" || sourceFilter !== "all";
+  function clearFilters() { setSearch(""); setStatusFilter("all"); setPlanFilter("all"); setSourceFilter("all"); }
+
+  // Any filter/search/sort/page-size/view change starts again at page 1.
+  useEffect(() => { setPage(1); }, [search, statusFilter, planFilter, sourceFilter, sortBy, perPage, view]);
+  // Keep the current page valid after deletes/archives shrink the list.
+  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
   function pickLead(l: Lead) {
     setSelected(l); setNotes(l.notes || ""); setTo(l.email); setEditing(false);
@@ -480,9 +519,41 @@ export default function Dashboard() {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 18, alignItems: "start" }}>
           {/* Leads */}
-          <section style={card}>
+          <section style={card} className="ws-leads-card">
+            <style>{`
+              .ws-leads-card{border:1px solid #e9e7fb}
+              .ws-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;line-height:1.35;white-space:nowrap}
+              .ws-filter-bar{position:sticky;top:12px;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border:1px solid #e6e4f5;border-radius:16px;padding:12px;margin-bottom:14px;box-shadow:0 8px 24px rgba(23,20,46,.06)}
+              .ws-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+              .ws-filter-grid select,.ws-filter-bar input{min-height:42px}
+              .ws-lead-row{background:#fbfbff;border:1px solid #e9e7fb;border-radius:16px;padding:14px 16px;margin-bottom:10px;transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease}
+              .ws-lead-row:hover{transform:translateY(-1px);border-color:#c9c5ff;box-shadow:0 10px 26px rgba(117,112,245,.14)}
+              .ws-lead-row.is-selected{background:#f0efff;border-color:#7570f5;box-shadow:0 10px 26px rgba(117,112,245,.18)}
+              .ws-lead-head{display:flex;gap:12px;align-items:flex-start}
+              .ws-avatar{flex:0 0 auto;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;background:linear-gradient(135deg,#7570f5,#9a96ff);box-shadow:0 6px 16px rgba(117,112,245,.3)}
+              .ws-lead-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+              .ws-page-btn{min-width:38px;height:38px;padding:0 12px;border-radius:999px;border:1.5px solid #d9d6fb;background:#fff;color:#5a55d6;font-weight:700;cursor:pointer}
+              .ws-page-btn:hover:not(:disabled){border-color:#7570f5;background:#f0efff}
+              .ws-page-btn.is-current{background:#7570f5;border-color:#7570f5;color:#fff}
+              .ws-page-btn:disabled{opacity:.45;cursor:not-allowed}
+              [data-bs-theme="dark"] .ws-leads-card{background:#1d1a33!important;color:#f2f1ff;border-color:#35315c}
+              [data-bs-theme="dark"] .ws-filter-bar{background:rgba(29,26,51,.94);border-color:#35315c}
+              [data-bs-theme="dark"] .ws-filter-bar input,[data-bs-theme="dark"] .ws-filter-bar select{background:#262244!important;color:#f2f1ff!important;border-color:#403b6e!important}
+              [data-bs-theme="dark"] .ws-lead-row{background:#242040;border-color:#35315c;color:#f2f1ff}
+              [data-bs-theme="dark"] .ws-lead-row:hover{border-color:#7570f5}
+              [data-bs-theme="dark"] .ws-lead-row.is-selected{background:#2d2852}
+              [data-bs-theme="dark"] .ws-lead-meta{color:#b9b6d9!important}
+              [data-bs-theme="dark"] .ws-page-btn{background:#262244;color:#c7c4ff;border-color:#403b6e}
+              [data-bs-theme="dark"] .ws-page-btn.is-current{background:#7570f5;color:#fff}
+              @media (max-width:560px){.ws-filter-grid{grid-template-columns:1fr}.ws-lead-actions button{flex:1 1 auto}.ws-avatar{width:36px;height:36px;border-radius:11px}}
+            `}</style>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 19 }}>Leads</h2>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 19 }}>Leads</h2>
+                <p style={{ margin: "3px 0 0", color: "#7a7794", fontSize: 13 }} className="ws-lead-meta">
+                  Showing <strong>{pageStart}–{pageEnd}</strong> of <strong>{filtered.length}</strong>{hasActiveFilters ? " matching" : ""} {view} lead{filtered.length === 1 ? "" : "s"}
+                </p>
+              </div>
               <button onClick={() => setShowAdd((s) => !s)} style={btn}>{showAdd ? "✕ Close" : "+ Add lead"}</button>
             </div>
             {showAdd ? (
@@ -495,42 +566,91 @@ export default function Dashboard() {
                 </div>
               </div>
             ) : null}
-            <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-              {([["active", `👥 Active (${counts.active})`], ["archived", `🗄 Archived (${counts.archived})`]] as const).map(([v, label]) => (
-                <button key={v} onClick={() => switchView(v)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: view === v ? "#7570f5" : "#fff", color: view === v ? "#fff" : "#5a55d6" }}>{label}</button>
-              ))}
+            <div className="ws-filter-bar">
+              <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }} role="tablist" aria-label="Lead archive view">
+                {([["active", `👥 Active (${counts.active})`], ["archived", `🗄 Archived (${counts.archived})`]] as const).map(([v, label]) => (
+                  <button key={v} role="tab" aria-selected={view === v} onClick={() => switchView(v)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: view === v ? "#7570f5" : "#fff", color: view === v ? "#fff" : "#5a55d6" }}>{label}</button>
+                ))}
+                {hasActiveFilters ? <button onClick={clearFilters} style={{ ...smallBtn, marginLeft: "auto" }}>✕ Clear filters</button> : null}
+              </div>
+              <input placeholder="🔎 Search name, business, email, phone, trade…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...input, marginBottom: 10 }} aria-label="Search leads" />
+              <div className="ws-filter-grid">
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={input} aria-label="Filter by status">
+                  <option value="all">All statuses</option>
+                  {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={input} aria-label="Filter by plan">
+                  <option value="all">All plans</option>
+                  {plans.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} style={input} aria-label="Filter by source">
+                  <option value="all">All sources</option>
+                  {leadSources.map((s) => <option key={s} value={s}>{sourceLabels[s]}</option>)}
+                </select>
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} style={input} aria-label="Sort leads">
+                  <option value="newest">↕ Newest first</option>
+                  <option value="oldest">↕ Oldest first</option>
+                  <option value="business">↕ Business A–Z</option>
+                </select>
+                <select value={String(perPage)} onChange={(e) => setPerPage(e.target.value === "all" ? "all" : Number(e.target.value))} style={input} aria-label="Leads per page">
+                  <option value="10">10 per page</option>
+                  <option value="20">20 per page</option>
+                  <option value="50">50 per page</option>
+                  <option value="all">Show all</option>
+                </select>
+                <div style={{ display: "flex", alignItems: "center", color: "#7a7794", fontSize: 13, fontWeight: 600, padding: "0 4px" }} className="ws-lead-meta">
+                  {filtered.length} result{filtered.length === 1 ? "" : "s"} · Page {safePage} of {totalPages}
+                </div>
+              </div>
             </div>
-            <input placeholder="🔎 Search name, business, email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...input, marginBottom: 10 }} />
-            <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={input}>
-                <option value="all">All statuses</option>
-                {leadStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
-              <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)} style={input}>
-                <option value="all">All plans</option>
-                {plans.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-              <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} style={input} aria-label="Filter by source">
-                <option value="all">All sources</option>
-                {leadSources.map((s) => <option key={s} value={s}>{sourceLabels[s]}</option>)}
-              </select>
-            </div>
-            {filtered.length === 0 ? <p style={{ color: "#7a7794" }}>{view === "archived" ? "No archived leads." : "No leads match."}</p> : filtered.map((l) => (
-              <div key={l.id} style={{ background: selected?.id === l.id ? "#eceaff" : "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10 }}>
-                <button onClick={() => pickLead(l)} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}>
-                  <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
-                  <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>{" "}
-                  <SourceBadge lead={l} />
-                  {l.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🗄 Archived</span></> : null}
-                  {suppressedByEmail.has(String(l.email).toLowerCase()) ? <>{" "}<span style={{ background: "#dc2626", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🚫 Unsubscribed</span></> : null}
-                  <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name}{l.business_type ? ` · ${l.business_type}` : ""} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString()}` : ""}</div>
-                </button>
-                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            {filtered.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "28px 16px", color: "#7a7794" }} className="ws-lead-meta">
+                <div style={{ fontSize: 30, marginBottom: 8 }}>{view === "archived" ? "🗄" : "🔎"}</div>
+                <p style={{ margin: 0 }}>{view === "archived" && !hasActiveFilters ? "No archived leads." : "No leads match these filters."}</p>
+                {hasActiveFilters ? <button onClick={clearFilters} style={{ ...smallBtn, marginTop: 12 }}>Clear filters</button> : null}
+              </div>
+            ) : paginated.map((l) => {
+              const suppressed = suppressedByEmail.has(String(l.email).toLowerCase());
+              return (
+              <article key={l.id} className={`ws-lead-row${selected?.id === l.id ? " is-selected" : ""}`}>
+                <div className="ws-lead-head">
+                  <div className="ws-avatar" aria-hidden="true">{initials(l.business)}</div>
+                  <button onClick={() => pickLead(l)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}>
+                    <span style={{ fontWeight: 800, fontSize: 16, overflowWrap: "anywhere" }}>{l.business}</span>
+                    <span style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 7 }}>
+                      <StatusPill status={l.status} />
+                      <SourceBadge lead={l} />
+                      {l.archived_at ? <span className="ws-pill" style={{ background: "#6b72801f", color: "#6b7280", border: "1px solid #6b728055" }}>🗄 Archived</span> : null}
+                      {suppressed ? <span className="ws-pill" style={{ background: "#dc26261f", color: "#dc2626", border: "1px solid #dc262655" }}>🚫 Unsubscribed</span> : null}
+                    </span>
+                    <span className="ws-lead-meta" style={{ display: "block", color: "#7a7794", fontSize: 13, marginTop: 7, lineHeight: 1.55, overflowWrap: "anywhere" }}>
+                      {l.name && l.name !== l.business ? `${l.name} · ` : ""}{l.email}{l.phone ? ` · ${l.phone}` : ""}
+                      <br />{l.business_type ? `${l.business_type} · ` : ""}{l.plan || "No plan"}{l.estimate ? ` · Est. $${l.estimate}` : ""} · {new Date(l.created_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" })}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}` : ""}
+                    </span>
+                  </button>
+                </div>
+                <div className="ws-lead-actions">
+                  <button onClick={() => pickLead(l)} style={smallBtn}>Open</button>
+                  <button onClick={() => replyToLead(l)} style={smallBtn}>✉️ Email</button>
+                  <button onClick={() => { pickLead(l); startEdit(l); }} style={smallBtn}>✏️ Edit</button>
                   <button disabled={busyId === l.id} onClick={() => setArchived(l, !l.archived_at)} style={{ ...smallBtn, opacity: busyId === l.id ? 0.5 : 1 }}>{l.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
                   <button disabled={busyId === l.id} onClick={() => deleteLead(l)} style={{ ...dangerBtn, opacity: busyId === l.id ? 0.5 : 1 }}>🗑 Delete</button>
                 </div>
-              </div>
-            ))}
+              </article>
+              );
+            })}
+            {filtered.length > 0 ? (
+              <nav aria-label="Leads pagination" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 16, paddingTop: 14, borderTop: "1px solid #e9e7fb" }}>
+                <span className="ws-lead-meta" style={{ color: "#7a7794", fontSize: 13, fontWeight: 600 }}>Showing {pageStart}–{pageEnd} of {filtered.length}</span>
+                <span style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <button className="ws-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page">← Prev</button>
+                  {pageNumbers.map((n, i) => n === "…"
+                    ? <span key={`ellipsis-${i}`} style={{ color: "#9a97b5", padding: "0 2px" }}>…</span>
+                    : <button key={n} className={`ws-page-btn${n === safePage ? " is-current" : ""}`} aria-current={n === safePage ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>)}
+                  <button className="ws-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label="Next page">Next →</button>
+                </span>
+              </nav>
+            ) : null}
           </section>
 
           {/* Detail + compose */}
