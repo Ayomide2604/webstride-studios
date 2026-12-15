@@ -178,3 +178,16 @@ Setup:
    public sign-ups** so nobody else can register.
 4. Go to /v1/login, sign in, manage leads and send templated emails
    (follow-up, quote, welcome, payment reminder) from info@.
+5. Lead archive/delete: run `supabase/leads-archive.sql` once in the
+   SQL Editor (adds `leads.archived_at`). Dashboard leads can then be
+   archived/unarchived (Active / Archived tabs) or permanently deleted
+   (with confirmation; sent-email history is kept).
+6. Bookkeeping tab: run `supabase/bookkeeping.sql` once in the SQL
+   Editor (creates the `transactions` table, RLS on, no public access).
+   The 🧾 Bookkeeping tab then tracks payments received and expenses:
+   summary cards (income/expenses/net this month, all-time net), monthly
+   income-vs-expenses chart, add/edit/delete transactions in CAD, month
+   + type filters and search. Income categories: Website plan, Flat fee,
+   Hosting, Other. Expense categories: Software, Domain, Hosting, Ads,
+   Transport, Other. Transactions can optionally link to a lead.
+   API: `/api/admin/transactions` (same admin auth as leads).
