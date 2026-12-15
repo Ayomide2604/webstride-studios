@@ -128,7 +128,7 @@ To add a post:
 1. Open `app/lib/posts.ts` and copy one of the existing post objects.
 2. Give it a unique `slug` (lowercase, hyphens — this becomes the URL),
    a title, excerpt, category, Boxicons `icon` name, ISO `date`,
-   `readTime`, author ("Michael Olowu"), and a photo path under
+   `readTime`, author ("Michael"), and a photo path under
    `public/assets/img/photos/`.
 3. Write the article in `sections` — each section can have a `heading`,
    `paragraphs`, and/or `bullets`.
@@ -140,6 +140,6 @@ Later, the posts can move to Supabase or a headless CMS (e.g. Sanity)
 without changing the page design — the components in `app/blog/` only
 depend on the `Post` shape exported from `app/lib/posts.ts`.
 
-Public-facing name: the site uses **Michael** / **Michael Olowu**
+Public-facing name: the site uses just **Michael**
 (founder) everywhere. Contact email everywhere:
 **webstridestudios@gmail.com**.
