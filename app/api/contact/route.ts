@@ -107,17 +107,26 @@ export async function POST(req: NextRequest) {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false },
   });
-  const { error: dbError } = await supabase.from("leads").insert({
+  const leadRow: Record<string, unknown> = {
     name,
     business,
     email,
     phone: phone || null,
+    business_type: type || null,
     plan: plan || null,
     extras,
     estimate,
     message: [type ? `Business type: ${type}` : "", message].filter(Boolean).join("\n\n") || null,
     status: "new",
-  });
+    source: "contact_form",
+  };
+  let { error: dbError } = await supabase.from("leads").insert(leadRow);
+  if (dbError && (dbError.code === "PGRST204" || dbError.code === "42703" ||
+      /source|business_type/.test(dbError.message))) {
+    // supabase/leads-source.sql not run yet — save without the new columns.
+    const { source: _s, business_type: _b, ...legacyRow } = leadRow;
+    ({ error: dbError } = await supabase.from("leads").insert(legacyRow));
+  }
   if (dbError) {
     console.error("Supabase insert failed:", dbError.message);
     return NextResponse.json(
