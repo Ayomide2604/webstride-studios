@@ -203,8 +203,8 @@ Setup:
    wrapper; there is no plain/no-wrapper mode. Variables
    `{{name}} {{business}} {{trade}} {{city}} {{mockup_link}}` can also
    be typed into a freeform email and filled with the Fill variables
-   button. TODO before outbound volume: put a full postal mailing
-   address in the CASL footer in `app/lib/adminTemplates.ts`.
+   button. CASL footer address: 113-14009 28 Ave SW, Edmonton,
+   AB T6W 5J1 (in `app/lib/adminTemplates.ts`).
 8. Invoices, receipts + recurring payments: run `supabase/invoices.sql`
    once in the SQL Editor (creates `invoices` + `recurring_payments`,
    RLS on, no public access). In the 🧾 Bookkeeping tab:
@@ -227,3 +227,20 @@ Setup:
    - APIs: `/api/admin/invoices`, `/api/admin/recurring` (same admin
      auth). Payment confirmation is manual — no Stripe yet; a client
      email is required for invoice/receipt delivery.
+
+9. Unsubscribe / suppression (do-not-email) list: run
+   `supabase/suppression.sql` once in the SQL Editor **before**
+   deploying (creates `suppression_list`, RLS on, unique lowercase
+   email). When someone replies "unsubscribe" (or an address bounces /
+   complains), add them in the dashboard **🚫 Do-not-email list**
+   section or via **🚫 Mark unsubscribed** on their lead (also marks
+   the lead lost) — same day, well inside CASL's 10 business days.
+   The composer then warns live ("⛔ This email unsubscribed on
+   [date] — do not email again"), disables Send, and
+   `/api/admin/send-email` hard-blocks the address server-side with
+   no override (fail-closed if the table is missing). Leads on the
+   list show a 🚫 Unsubscribed badge. Removing an entry asks for
+   confirmation — only do it if they explicitly asked to hear from
+   you again. API: `/api/admin/suppression` (list / `?email=` check /
+   add / edit / remove, same admin auth). Note: invoice/receipt
+   (transactional) emails are not blocked by this list.
