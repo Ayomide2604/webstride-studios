@@ -45,15 +45,25 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
     setEditing(null);
     setForm({ type: "income", category: "Website plan", description: "", amount: "", date: today(), client_name: "", lead_id: "", payment_method: "Interac e-Transfer", recurring: false, notes: "" });
   }
+  const [saving, setSaving] = useState(false);
+  const [invRefresh, setInvRefresh] = useState(0);
   async function save() {
-    if (!form.amount || Number(form.amount) < 0) { setMsg("Enter an amount first."); return; }
+    if (form.amount === "" || !Number.isFinite(Number(form.amount)) || Number(form.amount) < 0) { setMsg("Enter a valid amount first."); return; }
+    if (!form.date) { setMsg("Enter the date."); return; }
+    const linkedTx = editing ? txs.find((t) => t.id === editing) : null;
+    if (linkedTx?.linked_invoice?.status === "paid" &&
+        (Number(form.amount) !== Number(linkedTx.amount) || form.type !== linkedTx.type)) {
+      if (!window.confirm(`⚠️ This is the payment for paid invoice ${linkedTx.linked_invoice.invoice_number}.\n\nSaving will also update that invoice's total to ${cad(Number(form.amount))} so bookkeeping and the invoice stay in sync. The client is NOT emailed — resend the receipt if they need an updated copy.\n\nContinue?`)) return;
+    }
+    setSaving(true);
     const payload = { ...form, amount: Number(form.amount), lead_id: form.lead_id || null, client_name: form.client_name || null, notes: form.notes || null };
     try {
       if (editing) await api("/api/admin/transactions", { method: "PATCH", body: JSON.stringify({ id: editing, ...payload }) });
       else await api("/api/admin/transactions", { method: "POST", body: JSON.stringify(payload) });
-      setMsg(editing ? "Transaction updated ✓" : form.type === "income" ? "Payment recorded ✓" : "Expense recorded ✓");
-      resetForm(); await load();
+      setMsg(editing ? "Transaction updated ✓ (linked invoice synced if any)" : form.type === "income" ? "Payment recorded ✓" : "Expense recorded ✓");
+      resetForm(); await load(); setInvRefresh((n) => n + 1);
     } catch (e: any) { setMsg(e.message); }
+    setSaving(false);
   }
   function edit(t: Tx) {
     setEditing(t.id);
@@ -61,10 +71,16 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   async function remove(t: Tx) {
-    if (!window.confirm(`Delete this ${t.type} of ${cad(t.amount)} (${t.description || t.category})? This cannot be undone.`)) return;
+    const inv = t.linked_invoice;
+    const warn = inv?.status === "paid"
+      ? `⚠️ This ${cad(t.amount)} is the payment for PAID invoice ${inv.invoice_number}.\n\nDeleting it will also:\n• revert ${inv.invoice_number} to unpaid (sent/overdue)\n• clear its paid date, method and receipt record\n• roll back the recurring cycle if it was one\n\nThe receipt email already sent stays in email history. This cannot be undone.`
+      : `Delete this ${t.type} of ${cad(t.amount)} (${t.description || t.category})? This cannot be undone.`;
+    if (!window.confirm(warn)) return;
     try {
-      await api("/api/admin/transactions", { method: "DELETE", body: JSON.stringify({ id: t.id }) });
-      setMsg("Transaction deleted ✓"); await load();
+      const d = await api("/api/admin/transactions", { method: "DELETE", body: JSON.stringify({ id: t.id }) });
+      const reverted = (d.revertedInvoices || []).map((i: any) => i.invoice_number).join(", ");
+      setMsg(reverted ? `Transaction deleted ✓ Invoice ${reverted} reverted to unpaid.` : "Transaction deleted ✓");
+      await load(); setInvRefresh((n) => n + 1);
     } catch (e: any) { setMsg(e.message); }
   }
 
@@ -125,6 +141,7 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
             <div><span style={label}>CATEGORY</span>
               <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={input}>
                 {CATEGORIES[form.type].map((c) => <option key={c} value={c}>{c}</option>)}
+                {!CATEGORIES[form.type].includes(form.category) ? <option value={form.category}>{form.category}</option> : null}
               </select></div>
             <div><span style={label}>DESCRIPTION</span><input placeholder={form.type === "income" ? "e.g. Growth plan — December" : "e.g. Domain renewal"} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} style={input} /></div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -147,7 +164,7 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
             </label>
             <div><span style={label}>NOTES</span><textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} style={{ ...input, resize: "vertical" }} placeholder="Optional…" /></div>
             <div style={{ display: "flex", gap: 10 }}>
-              <button onClick={save} style={{ ...btn, flex: 1 }}>{editing ? "Save changes" : form.type === "income" ? "Record payment ✓" : "Record expense ✓"}</button>
+              <button onClick={save} disabled={saving} style={{ ...btn, flex: 1, opacity: saving ? 0.6 : 1 }}>{editing ? "Save changes" : form.type === "income" ? "Record payment ✓" : "Record expense ✓"}</button>
               {editing ? <button onClick={resetForm} style={{ ...btn, background: "#fff", color: "#5a55d6", border: "2px solid #7570f5" }}>Cancel</button> : null}
             </div>
           </div>
@@ -170,18 +187,18 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
           {loading ? <p style={{ color: "#7a7794" }}>Loading…</p>
             : filtered.length === 0 ? <p style={{ color: "#7a7794" }}>No transactions yet — record your first payment or expense on the left.</p>
             : filtered.map((t) => (
-              <div key={t.id} style={{ background: "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10 }}>
+              <div key={t.id} style={{ background: editing === t.id ? "#f5f4ff" : "#f9f8ff", border: `2px solid ${editing === t.id ? "#7570f5" : "#e6e4f5"}`, borderRadius: 14, padding: "13px 16px", marginBottom: 10 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
                   <strong style={{ fontSize: 15 }}>{t.description || t.category}</strong>
                   <strong style={{ color: t.type === "income" ? "#16a34a" : "#dc2626", whiteSpace: "nowrap" }}>{t.type === "income" ? "+" : "−"}{cad(t.amount)}</strong>
                 </div>
                 <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>
                   {new Date(String(t.date) + "T00:00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" })} · {t.category}
-                  {t.client_name ? ` · ${t.client_name}` : ""}{t.payment_method ? ` · ${t.payment_method}` : ""}{t.recurring ? " · 🔁 monthly" : ""}
+                  {t.client_name ? ` · ${t.client_name}` : ""}{t.payment_method ? ` · ${t.payment_method}` : ""}{t.recurring ? " · 🔁 monthly" : ""}{t.linked_invoice ? ` · 🧾 ${t.linked_invoice.invoice_number} (${t.linked_invoice.status})` : ""}
                 </div>
                 {t.notes ? <div style={{ color: "#3d3a52", fontSize: 13, marginTop: 4 }}>{t.notes}</div> : null}
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                  <button onClick={() => edit(t)} style={{ borderRadius: 999, padding: "6px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: "#fff", color: "#5a55d6", fontSize: 13 }}>✏️ Edit</button>
+                  <button onClick={() => editing === t.id ? resetForm() : edit(t)} style={{ borderRadius: 999, padding: "6px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: editing === t.id ? "#7570f5" : "#fff", color: editing === t.id ? "#fff" : "#5a55d6", fontSize: 13 }}>{editing === t.id ? "✏️ Editing — cancel" : "✏️ Edit"}</button>
                   <button onClick={() => remove(t)} style={{ borderRadius: 999, padding: "6px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #fca5a5", background: "#fff", color: "#dc2626", fontSize: 13 }}>🗑 Delete</button>
                 </div>
               </div>
@@ -189,7 +206,7 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
         </section>
       </div>
 
-      <Invoices api={api} leads={leads} setMsg={setMsg} onPaid={load} />
+      <Invoices api={api} leads={leads} setMsg={setMsg} onPaid={load} refreshKey={invRefresh} />
     </div>
   );
 }
