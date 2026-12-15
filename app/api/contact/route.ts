@@ -5,10 +5,12 @@ import { Resend } from "resend";
 // Contact-form backend: stores the lead in Supabase and emails an alert
 // via Resend. All keys are server-only env vars (never NEXT_PUBLIC_*).
 // Required: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
-// Optional: CONTACT_EMAIL (defaults to webstridestudios@gmail.com),
+// Optional: CONTACT_EMAIL — server-side lead-alert recipient
+//           (defaults to webstridestudios@gmail.com; not shown publicly.
+//           Public contact email on the site is info@webstridestudios.ca),
 //           RESEND_FROM (defaults to Resend's onboarding sender —
 //           replace with a verified-domain sender, e.g.
-//           "Webstride Studios <hello@webstridestudios.ca>", once the
+//           "Webstride Studios <info@webstridestudios.ca>", once the
 //           domain is verified in Resend).
 
 export const runtime = "nodejs";
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Honeypot: real visitors never fill this hidden field. Pretend success.
-  if (clean(body.website)) {
+  if (clean(body.hp) || clean(body.website)) {
     return NextResponse.json({ ok: true });
   }
 
@@ -62,7 +64,7 @@ export async function POST(req: NextRequest) {
   const business = clean(body.business, 160);
   const email = clean(body.email, 200);
   const phone = clean(body.phone, 40);
-  const type = clean(body.type, 80);
+  const type = clean(body.type ?? body.businessType, 80);
   const plan = clean(body.plan, 120);
   const message = clean(body.message, 4000);
   const extras = Array.isArray(body.extras)
@@ -83,7 +85,7 @@ export async function POST(req: NextRequest) {
   const resendKey = process.env.RESEND_API_KEY;
   const contactEmail = process.env.CONTACT_EMAIL || "webstridestudios@gmail.com";
   // TODO: replace with a verified-domain sender once the domain is
-  // verified in Resend, e.g. "Webstride Studios <hello@webstridestudios.ca>".
+  // verified in Resend, e.g. "Webstride Studios <info@webstridestudios.ca>".
   // Until then Resend's onboarding sender only delivers to the Resend
   // account owner's email address.
   const from = process.env.RESEND_FROM || "Webstride Studios <onboarding@resend.dev>";
@@ -91,7 +93,7 @@ export async function POST(req: NextRequest) {
   if (!supabaseUrl || !serviceRoleKey || !resendKey) {
     console.error("Contact form env vars missing (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY / RESEND_API_KEY).");
     return NextResponse.json(
-      { ok: false, error: "The contact form is not fully set up yet. Please email webstridestudios@gmail.com instead." },
+      { ok: false, error: "Something went wrong sending your details." },
       { status: 500 }
     );
   }
@@ -116,7 +118,7 @@ export async function POST(req: NextRequest) {
   if (dbError) {
     console.error("Supabase insert failed:", dbError.message);
     return NextResponse.json(
-      { ok: false, error: "We couldn't save your enquiry. Please email webstridestudios@gmail.com instead." },
+      { ok: false, error: "Something went wrong sending your details." },
       { status: 500 }
     );
   }
