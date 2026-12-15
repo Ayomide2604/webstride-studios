@@ -3,7 +3,7 @@ import Script from "next/script";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import { CtaBand } from "./components/PageHero";
-import { services, plans, work } from "./lib/siteData";
+import { services, plans } from "./lib/siteData";
 import { posts } from "./lib/posts";
 export const metadata: Metadata = { title: "Webstride Studios — Websites for Edmonton Local Businesses", description: "Modern, mobile-friendly websites for Edmonton trades, salons, clinics and local businesses. Plans from $49/month or a $499 flat fee." };
 export default function Home() {
@@ -23,9 +23,6 @@ export default function Home() {
         </div>
         <div className="col-lg-6">
           <div className="lottie-wrap" aria-hidden="true"><lottie-player src="/assets/json/animation-digital-agency.json" background="transparent" speed="1" loop autoplay style={{width:"100%",maxWidth:560,margin:"0 auto"}}></lottie-player></div>
-          <div className="preview-shell mt-3"><div className="preview-bar"><span className="preview-dot"></span><span className="preview-dot"></span><span className="preview-dot"></span><span className="preview-url">yourbusiness.ca</span></div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}<img className="preview-photo" src={work[0].photo} alt={work[0].alt} /></div>
-          <p className="fs-sm text-body-secondary text-center pt-3 mb-0">Example concept — your site is built around your business, logo and photos. <a href="/work">See more concepts</a></p>
         </div>
       </div></div></section>
       <section className="container py-5">
