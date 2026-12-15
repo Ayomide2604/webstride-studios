@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Invoices from "./Invoices";
 
 type Tx = any;
 const card: React.CSSProperties = { background: "#fff", borderRadius: 18, padding: 22, boxShadow: "0 6px 24px rgba(23,20,46,.07)" };
@@ -187,6 +188,8 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
             ))}
         </section>
       </div>
+
+      <Invoices api={api} leads={leads} setMsg={setMsg} onPaid={load} />
     </div>
   );
 }
