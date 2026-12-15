@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { render } from "@react-email/render";
+import LeadAlertEmail from "../../emails/LeadAlertEmail";
+import ClientAutoReplyEmail from "../../emails/ClientAutoReplyEmail";
 
 // Contact-form backend: stores the lead in Supabase and emails an alert
 // via Resend. All keys are server-only env vars (never NEXT_PUBLIC_*).
@@ -123,50 +126,37 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // 2) Email alert to Webstride + auto-reply to the client. Email
-  //    failures don't fail the request — the lead is already saved.
+  // 2) Branded templated emails (React Email) via Resend: alert to
+  //    Michael + auto-reply to the client. Email failures don't fail
+  //    the request — the lead is already saved in Supabase.
   const resend = new Resend(resendKey);
   const estimateLine =
-    estimate !== null ? `$${estimate}${plan.includes("/month") ? "/month" : ""}` : "Not specified";
-  const details = [
-    `Name: ${name}`,
-    `Business: ${business}`,
-    `Email: ${email}`,
-    phone ? `Phone: ${phone}` : "",
-    type ? `Business type: ${type}` : "",
-    plan ? `Plan: ${plan}` : "",
-    extras.length ? `Extras: ${extras.join(", ")}` : "",
-    `Estimate: ${estimateLine}`,
-    message ? `\nWhat they need:\n${message}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+    estimate !== null ? `$${estimate}${plan.includes("/month") ? "/month" : ""}` : undefined;
+  const lead = { name, business, email, phone, type, plan, extras, estimateLine, message };
 
   try {
+    const [html, text] = await Promise.all([
+      render(LeadAlertEmail({ lead })),
+      render(LeadAlertEmail({ lead }), { plainText: true }),
+    ]);
     await resend.emails.send({
-      from,
-      to: contactEmail,
-      replyTo: email,
-      subject: `New website lead — ${business}`,
-      text: `New lead from the Webstride Studios website:\n\n${details}\n\nSaved in Supabase (leads table, status: new).`,
+      from, to: contactEmail, replyTo: email,
+      subject: `New lead: ${business}${plan ? ` — ${plan}` : ""}`,
+      html, text,
     });
-  } catch (err) {
-    console.error("Resend alert email failed:", err);
-  }
+  } catch (err) { console.error("Resend alert email failed:", err); }
 
   try {
+    const [html, text] = await Promise.all([
+      render(ClientAutoReplyEmail({ lead })),
+      render(ClientAutoReplyEmail({ lead }), { plainText: true }),
+    ]);
     await resend.emails.send({
-      from,
-      to: email,
-      subject: "Thanks for contacting Webstride Studios",
-      text:
-        `Hi ${name},\n\nThanks for reaching out about a website for ${business}. ` +
-        `We've received your enquiry${plan ? ` (${plan})` : ""} and will reply with next steps and a quote shortly.\n\n` +
-        `If anything is urgent, reply to this email or call 437-685-5676.\n\n— Webstride Studios, Edmonton`,
+      from, to: email, replyTo: "info@webstridestudios.ca",
+      subject: "Thanks for reaching out to Webstride Studios",
+      html, text,
     });
-  } catch (err) {
-    console.error("Resend auto-reply failed:", err);
-  }
+  } catch (err) { console.error("Resend auto-reply failed:", err); }
 
   return NextResponse.json({ ok: true });
 }
