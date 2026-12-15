@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "../../lib/supabaseBrowser";
 
@@ -10,14 +10,36 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // If a valid session already exists, go straight to the dashboard.
+  // If we were bounced back here, say why instead of silently looping.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("reason") === "unauthorized") {
+      setError("Signed in, but the dashboard rejected the session. Try again — if it repeats, tell Michael/Gary.");
+    }
+    const sb = supabaseBrowser();
+    if (!sb) return;
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session && !params.get("reason")) router.replace("/v1");
+    });
+  }, [router]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError("");
     const sb = supabaseBrowser();
     if (!sb) { setError("Admin is not configured yet (missing Supabase public env vars)."); setBusy(false); return; }
-    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+    if (error) { setBusy(false); setError(error.message); return; }
+    // Verify the session is readable before navigating, so the dashboard
+    // does not bounce straight back to this form with no explanation.
+    const { data: check } = await sb.auth.getSession();
     setBusy(false);
-    if (error) { setError(error.message); return; }
-    router.push("/v1");
+    if (!data.session || !check.session) {
+      setError("Sign-in worked but the session could not be saved in this browser. Allow site data/cookies for webstridestudios.ca and try again.");
+      return;
+    }
+    router.replace("/v1");
+    router.refresh();
   }
 
   return (
