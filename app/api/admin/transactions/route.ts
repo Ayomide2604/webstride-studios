@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "../auth";
+import { deleteTransactionCascade } from "../integrity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,8 +32,11 @@ function clean(body: any, partial = false) {
   }
   if (body.description !== undefined || !partial) out.description = String(body.description || "").slice(0, 300);
   if (body.date !== undefined || !partial) {
-    const d = String(body.date || new Date().toISOString().slice(0, 10));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return err("Invalid date.");
+    const d = String(body.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const parsed = new Date(d + "T00:00:00Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== d) {
+      return err("Enter a valid date.");
+    }
     out.date = d;
   }
   if (body.client_name !== undefined) out.client_name = body.client_name ? String(body.client_name).slice(0, 200) : null;
@@ -73,6 +77,16 @@ export async function GET(req: NextRequest) {
     .from("transactions").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   const rows = data ?? [];
+  // Annotate rows linked to an invoice so the UI can warn before
+  // edit/delete cascades (deleting reverts the paid invoice).
+  const { data: linked } = await auth.supabase.from("invoices")
+    .select("id,invoice_number,status,total,transaction_id")
+    .not("transaction_id", "is", null).limit(5000);
+  const byTx = new Map((linked || []).map((i: any) => [i.transaction_id, i]));
+  for (const r of rows) {
+    const inv = byTx.get(r.id);
+    if (inv) r.linked_invoice = { id: inv.id, invoice_number: inv.invoice_number, status: inv.status, total: Number(inv.total) || 0 };
+  }
   return NextResponse.json({ ok: true, transactions: rows, summary: summarize(rows) });
 }
 
@@ -92,12 +106,44 @@ export async function PATCH(req: NextRequest) {
   if (auth.error) return auth.error;
   const body = await req.json().catch(() => ({}));
   if (!body.id || typeof body.id !== "string") return NextResponse.json({ ok: false, error: "Missing transaction id." }, { status: 400 });
-  const { data: update, error: bad } = clean(body, true) as any;
+  const { data: existing } = await auth.supabase.from("transactions").select("*").eq("id", body.id).single();
+  if (!existing) return NextResponse.json({ ok: false, error: "Transaction not found." }, { status: 404 });
+  // Merge first so category is validated against the final type, and a
+  // type switch without a category resets to that type's default.
+  const merged = { ...existing, ...body };
+  if (body.type !== undefined && body.category === undefined && !CATEGORIES[body.type]?.includes(existing.category)) {
+    merged.category = CATEGORIES[body.type]?.[0] || "Other";
+  }
+  const { data: update, error: bad } = clean(merged, true) as any;
   if (bad) return NextResponse.json({ ok: false, error: bad }, { status: 400 });
+  // Linked to a paid invoice? Amount/method/client edits sync to the
+  // invoice so paid total == income. Type flip is blocked: delete the
+  // transaction (reverts invoice) or void the invoice instead.
+  const { data: linkedInv } = await auth.supabase.from("invoices")
+    .select("*").eq("transaction_id", body.id).maybeSingle();
+  if (linkedInv?.status === "paid" && update.type && update.type !== "income") {
+    return NextResponse.json({ ok: false, error: `This transaction is the payment for paid invoice ${linkedInv.invoice_number} — it can't become an expense. Delete it to revert the invoice, or void the invoice.` }, { status: 400 });
+  }
   update.updated_at = new Date().toISOString();
   const { data, error } = await auth.supabase.from("transactions").update(update).eq("id", body.id).select().single();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true, transaction: data });
+  let syncedInvoice = null;
+  if (linkedInv?.status === "paid") {
+    const amount = Number(data.amount) || 0;
+    const gstRate = Number(linkedInv.gst_rate) || 0;
+    const subtotal = Math.round((amount / (1 + gstRate / 100)) * 100) / 100;
+    const items = Array.isArray(linkedInv.line_items) && linkedInv.line_items.length === 1
+      ? [{ ...linkedInv.line_items[0], amount: subtotal }] : linkedInv.line_items;
+    const { data: inv2 } = await auth.supabase.from("invoices").update({
+      total: amount, subtotal, gst_amount: Math.round((amount - subtotal) * 100) / 100,
+      line_items: items,
+      payment_method: data.payment_method || linkedInv.payment_method,
+      client_name: data.client_name || linkedInv.client_name,
+      updated_at: new Date().toISOString(),
+    }).eq("id", linkedInv.id).select().single();
+    syncedInvoice = inv2;
+  }
+  return NextResponse.json({ ok: true, transaction: data, syncedInvoice });
 }
 
 export async function DELETE(req: NextRequest) {
@@ -106,7 +152,9 @@ export async function DELETE(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const id = body.id || req.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ ok: false, error: "Missing transaction id." }, { status: 400 });
-  const { error } = await auth.supabase.from("transactions").delete().eq("id", id);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  return NextResponse.json({ ok: true });
+  // Cascade: linked paid invoice reverts to sent/overdue, receipt
+  // markers cleared, recurring cycle rolled back. email_log kept.
+  const res: any = await deleteTransactionCascade(auth.supabase, id);
+  if (res.error) return NextResponse.json({ ok: false, error: res.error }, { status: res.status || 500 });
+  return NextResponse.json(res);
 }
