@@ -17,7 +17,7 @@ const cad = (n: number) => new Intl.NumberFormat("en-CA", { style: "currency", c
 const today = () => new Date().toISOString().slice(0, 10);
 const monthLabel = (ym: string) => new Date(ym + "-02T00:00:00").toLocaleDateString("en-CA", { month: "short", year: "numeric" });
 
-export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string, opts?: RequestInit) => Promise<any>; leads: any[]; setMsg: (m: string) => void }) {
+export default function Bookkeeping({ api, leads, setMsg, subtab = "transactions", onSubtab }: { api: (path: string, opts?: RequestInit) => Promise<any>; leads: any[]; setMsg: (m: string) => void; subtab?: "transactions" | "invoices"; onSubtab?: (s: "transactions" | "invoices") => void }) {
   const [txs, setTxs] = useState<Tx[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -109,6 +109,13 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
         ))}
       </section>
 
+      <div style={{ display: "flex", gap: 8, marginBottom: 22, flexWrap: "wrap" }} role="tablist" aria-label="Bookkeeping section">
+        {([["transactions", "💵 Transactions"], ["invoices", "📄 Invoices & recurring"]] as const).map(([t, l]) => (
+          <button key={t} role="tab" aria-selected={subtab === t} onClick={() => onSubtab?.(t)} style={{ borderRadius: 999, padding: "10px 22px", fontWeight: 700, cursor: "pointer", fontSize: 14, border: "2px solid #7570f5", background: subtab === t ? "#7570f5" : "#fff", color: subtab === t ? "#fff" : "#5a55d6" }}>{l}</button>
+        ))}
+      </div>
+
+      {subtab === "invoices" ? <Invoices api={api} leads={leads} setMsg={setMsg} onPaid={load} refreshKey={invRefresh} /> : (<>
       {chart.length ? (
         <section style={{ ...card, marginBottom: 22 }}>
           <h2 style={{ margin: "0 0 4px", fontSize: 19 }}>📈 Last {chart.length} month{chart.length > 1 ? "s" : ""}</h2>
@@ -206,7 +213,7 @@ export default function Bookkeeping({ api, leads, setMsg }: { api: (path: string
         </section>
       </div>
 
-      <Invoices api={api} leads={leads} setMsg={setMsg} onPaid={load} refreshKey={invRefresh} />
+      </>)}
     </div>
   );
 }

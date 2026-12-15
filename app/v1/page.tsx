@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "../lib/supabaseBrowser";
 import { adminTemplates, fillTemplate, leadStatuses, outboundTemplateIds } from "../lib/adminTemplates";
@@ -25,6 +25,72 @@ const sourceColors: Record<string, string> = {
   contact_form: "#0ea5e9", outbound_email: "#f59e0b", manual: "#7570f5", other: "#9ca3af",
 };
 const planOptions = ["Starter — $49/month", "Growth — $99/month", "Pro — $149/month", "Flat fee — $499 one-time"];
+// ---- Dashboard persistence (URL query + localStorage) ----
+// Refresh restores tab/filters/page; URL wins over localStorage so links
+// and browser back/forward land exactly where they point.
+type DashTab = "leads" | "emails" | "bookkeeping";
+type BookSub = "transactions" | "invoices";
+type DashState = {
+  tab: DashTab; book: BookSub; view: "active" | "archived";
+  search: string; status: string; plan: string; source: string;
+  sort: "newest" | "oldest" | "business"; page: number; per: number | "all";
+  hq: string;
+};
+const DASH_DEFAULTS: DashState = { tab: "leads", book: "transactions", view: "active", search: "", status: "all", plan: "all", source: "all", sort: "newest", page: 1, per: 10, hq: "" };
+const DASH_KEY = "webstride-dashboard-v1";
+function sanitizeDash(raw: any): DashState {
+  const d = { ...DASH_DEFAULTS };
+  if (!raw || typeof raw !== "object") return d;
+  if (["leads", "emails", "bookkeeping"].includes(raw.tab)) d.tab = raw.tab;
+  if (["transactions", "invoices"].includes(raw.book)) d.book = raw.book;
+  if (["active", "archived"].includes(raw.view)) d.view = raw.view;
+  if (typeof raw.search === "string") d.search = raw.search.slice(0, 200);
+  if (typeof raw.hq === "string") d.hq = raw.hq.slice(0, 200);
+  if (typeof raw.status === "string" && raw.status) d.status = raw.status;
+  if (typeof raw.plan === "string" && raw.plan) d.plan = raw.plan;
+  if (raw.source === "all" || leadSources.includes(raw.source)) d.source = raw.source;
+  if (["newest", "oldest", "business"].includes(raw.sort)) d.sort = raw.sort;
+  const pg = parseInt(String(raw.page), 10);
+  if (Number.isFinite(pg) && pg >= 1 && pg <= 10000) d.page = pg;
+  if (raw.per === "all" || raw.per === "all") d.per = "all";
+  else if ([10, 20, 50].includes(Number(raw.per))) d.per = Number(raw.per);
+  return d;
+}
+function dashFromUrl(): DashState | null {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    // Also accept #tab=emails style hashes.
+    if (![...q.keys()].length && window.location.hash.length > 1) {
+      const h = new URLSearchParams(window.location.hash.replace(/^#\/?/, ""));
+      if ([...h.keys()].length) return sanitizeDash(Object.fromEntries(h.entries()));
+      return null;
+    }
+    if (![...q.keys()].length) return null;
+    return sanitizeDash(Object.fromEntries(q.entries()));
+  } catch { return null; }
+}
+function dashFromStorage(): DashState | null {
+  try {
+    const raw = window.localStorage.getItem(DASH_KEY);
+    return raw ? sanitizeDash(JSON.parse(raw)) : null;
+  } catch { return null; }
+}
+function dashToParams(d: DashState): URLSearchParams {
+  const q = new URLSearchParams();
+  // Only non-defaults, so the plain /v1 URL stays clean.
+  if (d.tab !== DASH_DEFAULTS.tab) q.set("tab", d.tab);
+  if (d.book !== DASH_DEFAULTS.book) q.set("book", d.book);
+  if (d.view !== DASH_DEFAULTS.view) q.set("view", d.view);
+  if (d.search) q.set("search", d.search);
+  if (d.status !== "all") q.set("status", d.status);
+  if (d.plan !== "all") q.set("plan", d.plan);
+  if (d.source !== "all") q.set("source", d.source);
+  if (d.sort !== DASH_DEFAULTS.sort) q.set("sort", d.sort);
+  if (d.page !== 1) q.set("page", String(d.page));
+  if (d.per !== DASH_DEFAULTS.per) q.set("per", String(d.per));
+  if (d.hq) q.set("hq", d.hq);
+  return q;
+}
 const emptyLeadForm = { name: "", business: "", email: "", phone: "", business_type: "", plan: "", estimate: "", source: "outbound_email", status: "contacted", message: "", notes: "" };
 function leadSource(l: Lead) { return l.source || "contact_form"; }
 function SourceBadge({ lead }: { lead: Lead }) {
@@ -140,7 +206,13 @@ export default function Dashboard() {
   const [sending, setSending] = useState(false);
   // manual prospect variables for outbound templates (no lead needed)
   const [prospect, setProspect] = useState({ name: "", business: "", trade: "", city: "Edmonton", mockup_link: "" });
-  const [tab, setTab] = useState<"leads" | "emails" | "bookkeeping">("leads");
+  const [tab, setTab] = useState<DashTab>("leads");
+  const [bookSub, setBookSub] = useState<BookSub>("transactions");
+  const [hydrated, setHydrated] = useState(false);
+  const restoringRef = useRef(false);
+  const filterSigRef = useRef<string | null>(null);
+  const tokenRef = useRef("");
+  const viewRef = useRef<"active" | "archived">("active");
   const [history, setHistory] = useState<any[]>([]);
   const [historySearch, setHistorySearch] = useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -158,6 +230,29 @@ export default function Dashboard() {
     return m;
   }, [suppressions]);
   const toSuppressed = suppressionHit && suppressionHit.email === to.trim().toLowerCase() ? suppressionHit : null;
+
+  function applyDash(d: DashState) {
+    restoringRef.current = true;
+    setTab(d.tab); setBookSub(d.book); setView(d.view); viewRef.current = d.view;
+    setSearch(d.search); setStatusFilter(d.status); setPlanFilter(d.plan);
+    setSourceFilter(d.source); setSortBy(d.sort); setPage(d.page);
+    setPerPage(d.per); setHistorySearch(d.hq);
+    // Let the filter-reset + URL-sync effects see this as the baseline.
+    filterSigRef.current = [d.search, d.status, d.plan, d.source, d.sort, String(d.per), d.view].join("|");
+    requestAnimationFrame(() => { restoringRef.current = false; });
+  }
+  function currentDash(over: Partial<DashState> = {}): DashState {
+    return { tab, book: bookSub, view, search, status: statusFilter, plan: planFilter, source: sourceFilter, sort: sortBy, page, per: perPage, hq: historySearch, ...over };
+  }
+  function pushDash(over: Partial<DashState>) {
+    try {
+      const q = dashToParams(currentDash(over)).toString();
+      window.history.pushState(null, "", window.location.pathname + (q ? `?${q}` : ""));
+    } catch { /* URL sync is best-effort */ }
+  }
+  function goTab(t: DashTab) { if (t !== tab) pushDash({ tab: t }); setTab(t); }
+  function goBook(b: BookSub) { if (b !== bookSub) pushDash({ book: b }); setBookSub(b); }
+  function goPage(n: number) { if (n !== page) pushDash({ page: n }); setPage(n); }
 
   async function api(path: string, opts: RequestInit = {}, tok = token) {
     const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) } });
@@ -213,17 +308,58 @@ export default function Dashboard() {
 
   useEffect(() => {
     (async () => {
+      // Restore persisted UI state first (URL > localStorage > defaults).
+      const restored = dashFromUrl() || dashFromStorage() || DASH_DEFAULTS;
+      applyDash(restored);
+      setHydrated(true);
       const sb = supabaseBrowser();
       if (!sb) { setMsg("Admin not configured: missing NEXT_PUBLIC_SUPABASE_URL / ANON_KEY."); return; }
       const { data } = await sb.auth.getSession();
       if (!data.session) { router.push("/v1/login"); return; }
       setToken(data.session.access_token);
+      tokenRef.current = data.session.access_token;
       try {
+        // Stats always come from active leads; list follows restored view.
         await loadLeads("active", data.session.access_token);
+        if (restored.view === "archived") await loadLeads("archived", data.session.access_token);
         await loadSuppressions(data.session.access_token);
-        await loadHistory("", data.session.access_token);
+        await loadHistory(restored.hq, data.session.access_token);
       } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist every change: localStorage + URL (replace, so typing in
+  // search does not flood history; tab/subtab clicks push instead).
+  useEffect(() => {
+    if (!hydrated) return;
+    const d = currentDash();
+    try { window.localStorage.setItem(DASH_KEY, JSON.stringify(d)); } catch { /* private mode */ }
+    if (restoringRef.current) return;
+    try {
+      const q = dashToParams(d).toString();
+      const url = window.location.pathname + (q ? `?${q}` : "");
+      if (url !== window.location.pathname + window.location.search) {
+        window.history.replaceState(null, "", url);
+      }
+    } catch { /* best-effort */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, tab, bookSub, view, search, statusFilter, planFilter, sourceFilter, sortBy, page, perPage, historySearch]);
+
+  // Browser back/forward: re-apply the URL state (and reload leads if
+  // the active/archived view changed).
+  useEffect(() => {
+    function onPop() {
+      const d = dashFromUrl() || DASH_DEFAULTS; // plain /v1 in history = defaults
+      const viewChanged = d.view !== viewRef.current;
+      applyDash(d);
+      setSelected(null);
+      if (viewChanged && tokenRef.current) {
+        loadLeads(d.view, tokenRef.current).catch(() => { /* msg set in load path */ });
+      }
+    }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -289,8 +425,17 @@ export default function Dashboard() {
   const hasActiveFilters = Boolean(search.trim()) || statusFilter !== "all" || planFilter !== "all" || sourceFilter !== "all";
   function clearFilters() { setSearch(""); setStatusFilter("all"); setPlanFilter("all"); setSourceFilter("all"); }
 
-  // Any filter/search/sort/page-size/view change starts again at page 1.
-  useEffect(() => { setPage(1); }, [search, statusFilter, planFilter, sourceFilter, sortBy, perPage, view]);
+  // Any filter/search/sort/page-size/view change starts again at page 1
+  // — except the initial restore, which sets filters and page together.
+  useEffect(() => {
+    if (!hydrated) return;
+    const sig = [search, statusFilter, planFilter, sourceFilter, sortBy, String(perPage), view].join("|");
+    if (filterSigRef.current === null) { filterSigRef.current = sig; return; }
+    if (filterSigRef.current !== sig) {
+      filterSigRef.current = sig;
+      if (!restoringRef.current) setPage(1);
+    }
+  }, [hydrated, search, statusFilter, planFilter, sourceFilter, sortBy, perPage, view]);
   // Keep the current page valid after deletes/archives shrink the list.
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
@@ -365,7 +510,7 @@ export default function Dashboard() {
       setCounts((c) => ({ ...c, active: c.active + 1 }));
       setAddForm({ ...emptyLeadForm });
       setShowAdd(false);
-      if (view !== "active") setView("active");
+      if (view !== "active") { setView("active"); viewRef.current = "active"; }
       pickLead(d.lead);
       setMsg(d.warning || `➕ Added ${d.lead.business} (${sourceLabels[leadSource(d.lead)] || leadSource(d.lead)})`);
     } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
@@ -395,7 +540,8 @@ export default function Dashboard() {
   }
   async function switchView(v: "active" | "archived") {
     if (v === view) return;
-    setView(v); setSelected(null); setMsg("");
+    pushDash({ view: v, page: 1 });
+    setView(v); viewRef.current = v; setSelected(null); setMsg("");
     try { await loadLeads(v); } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
   }
   async function setArchived(l: Lead, archived: boolean) {
@@ -502,11 +648,24 @@ export default function Dashboard() {
 
         <div style={{ display: "flex", gap: 8, marginBottom: 22, flexWrap: "wrap" }}>
           {([["leads", "👥 Leads & emails"], ["emails", "📬 Email history"], ["bookkeeping", "🧾 Bookkeeping"]] as const).map(([t, l]) => (
-            <button key={t} onClick={() => setTab(t)} style={{ borderRadius: 999, padding: "11px 24px", fontWeight: 700, cursor: "pointer", fontSize: 15, border: "2px solid #7570f5", background: tab === t ? "#7570f5" : "#fff", color: tab === t ? "#fff" : "#5a55d6" }}>{l}</button>
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => goTab(t)} style={{ borderRadius: 999, padding: "11px 24px", fontWeight: 700, cursor: "pointer", fontSize: 15, border: "2px solid #7570f5", background: tab === t ? "#7570f5" : "#fff", color: tab === t ? "#fff" : "#5a55d6" }}>{l}</button>
           ))}
         </div>
 
-        {tab === "bookkeeping" ? <Bookkeeping api={api} leads={leads} setMsg={setMsg} /> : (<>
+        {tab === "bookkeeping" ? <Bookkeeping api={api} leads={leads} setMsg={setMsg} subtab={bookSub} onSubtab={goBook} />
+        : tab === "emails" ? (
+        <section style={card}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+            <h2 style={{ margin: 0, fontSize: 19 }}>📬 Email history</h2>
+            <span style={{ color: "#7a7794", fontSize: 13, fontWeight: 600 }}>{historyLoading ? "Loading…" : `${history.length} sent email${history.length === 1 ? "" : "s"}${historySearch.trim() ? " matching" : ""} (newest first)`}</span>
+          </div>
+          <p style={{ color: "#7a7794", fontSize: 13, margin: "0 0 14px" }}>Every email sent from this dashboard — templates, freeform, replies, invoices and receipts. Click one to read the full body.</p>
+          <input placeholder="🔎 Search business, email, subject or body…" value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} style={{ ...input, marginBottom: 14 }} aria-label="Search email history" />
+          {historyWarning ? <div style={{ ...warnBox, marginBottom: 14 }}>{historyWarning}</div> : null}
+          {historyLoading && !history.length ? <p style={{ color: "#7a7794", margin: 0 }}>Loading sent emails…</p>
+            : <EmailHistoryList emails={history} emptyText={historySearch.trim() ? "No sent emails match that search." : "No emails sent yet — send one from the Leads & emails tab and it will be saved here automatically."} />}
+        </section>
+        ) : (<>
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, marginBottom: 22 }}>
           {[["👥 Active leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won], ["🗄 Archived", stats.archived], ["🚫 Do-not-email", suppressions.length]].map(([label, v]) => (
@@ -643,11 +802,11 @@ export default function Dashboard() {
               <nav aria-label="Leads pagination" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginTop: 16, paddingTop: 14, borderTop: "1px solid #e9e7fb" }}>
                 <span className="ws-lead-meta" style={{ color: "#7a7794", fontSize: 13, fontWeight: 600 }}>Showing {pageStart}–{pageEnd} of {filtered.length}</span>
                 <span style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                  <button className="ws-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} aria-label="Previous page">← Prev</button>
+                  <button className="ws-page-btn" disabled={safePage <= 1} onClick={() => goPage(Math.max(1, safePage - 1))} aria-label="Previous page">← Prev</button>
                   {pageNumbers.map((n, i) => n === "…"
                     ? <span key={`ellipsis-${i}`} style={{ color: "#9a97b5", padding: "0 2px" }}>…</span>
-                    : <button key={n} className={`ws-page-btn${n === safePage ? " is-current" : ""}`} aria-current={n === safePage ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>)}
-                  <button className="ws-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} aria-label="Next page">Next →</button>
+                    : <button key={n} className={`ws-page-btn${n === safePage ? " is-current" : ""}`} aria-current={n === safePage ? "page" : undefined} onClick={() => goPage(n)}>{n}</button>)}
+                  <button className="ws-page-btn" disabled={safePage >= totalPages} onClick={() => goPage(Math.min(totalPages, safePage + 1))} aria-label="Next page">Next →</button>
                 </span>
               </nav>
             ) : null}
@@ -743,7 +902,7 @@ export default function Dashboard() {
               <div style={card}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 }}>
                   <h2 style={{ margin: 0, fontSize: 19 }}>📬 Recently sent</h2>
-                  <button onClick={() => setTab("emails")} style={smallBtn}>View all email history →</button>
+                  <button onClick={() => goTab("emails")} style={smallBtn}>View all email history →</button>
                 </div>
                 {log.slice(0, 8).map((e) => (
                   <p key={e.id} style={{ margin: "0 0 8px", fontSize: 14, color: "#3d3a52" }}>
