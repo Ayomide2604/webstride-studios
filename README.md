@@ -320,3 +320,16 @@ Setup:
     orphan invoice income) with one-click repairs — recreate
     transaction, revert invoice, sync amount, link/unlink/delete.
     Income summaries come from transactions only.
+15. Dashboard persistence: no SQL/env needed. The active tab
+    (Leads / Email history / Bookkeeping), Bookkeeping subtab
+    (Transactions / Invoices & recurring), leads
+    view/search/status/plan/source filters, sort, page,
+    per-page and email-history search are saved to the URL query
+    (e.g. `/v1?tab=bookkeeping&book=invoices`,
+    `/v1?tab=emails`, `/v1?page=2&per=20&source=outbound_email`)
+    and to `localStorage` (`webstride-dashboard-v1`). Refresh
+    restores them (URL wins over localStorage); tab, subtab,
+    view and page changes push browser history so Back/Forward
+    work, while search/filter typing replaces the current entry.
+    The **📬 Email history** tab now switches to its own
+    all-sent panel (previously it fell through to the Leads view).
