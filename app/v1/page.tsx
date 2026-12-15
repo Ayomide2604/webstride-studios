@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "../lib/supabaseBrowser";
 import { adminTemplates, fillTemplate, leadStatuses } from "../lib/adminTemplates";
+import Bookkeeping from "./Bookkeeping";
 
 type Lead = any;
 const statusColors: Record<string, string> = {
@@ -11,11 +12,17 @@ const statusColors: Record<string, string> = {
 const card: React.CSSProperties = { background: "#fff", borderRadius: 18, padding: 22, boxShadow: "0 6px 24px rgba(23,20,46,.07)" };
 const input: React.CSSProperties = { width: "100%", padding: "11px 14px", borderRadius: 12, border: "1px solid #e6e4f5", fontSize: 15, boxSizing: "border-box", background: "#fff", color: "#17142e" };
 const btn: React.CSSProperties = { background: "#7570f5", color: "#fff", border: 0, borderRadius: 999, padding: "11px 22px", fontWeight: 700, cursor: "pointer", fontSize: 15 };
+const smallBtn: React.CSSProperties = { borderRadius: 999, padding: "6px 14px", fontWeight: 700, cursor: "pointer", fontSize: 13, border: "2px solid #7570f5", background: "#fff", color: "#5a55d6" };
+const dangerBtn: React.CSSProperties = { ...smallBtn, border: "2px solid #dc2626", color: "#dc2626" };
 
 export default function Dashboard() {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [statsLeads, setStatsLeads] = useState<Lead[]>([]);
+  const [view, setView] = useState<"active" | "archived">("active");
+  const [counts, setCounts] = useState({ active: 0, archived: 0 });
+  const [busyId, setBusyId] = useState("");
   const [log, setLog] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -31,6 +38,7 @@ export default function Dashboard() {
   const [newStatus, setNewStatus] = useState("");
   const [preview, setPreview] = useState("");
   const [sending, setSending] = useState(false);
+  const [tab, setTab] = useState<"leads" | "bookkeeping">("leads");
 
   async function api(path: string, opts: RequestInit = {}, tok = token) {
     const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, ...(opts.headers || {}) } });
@@ -38,6 +46,14 @@ export default function Dashboard() {
     if (r.status === 401) { router.push("/v1/login"); throw new Error("unauthorized"); }
     if (!r.ok) throw new Error(data.error || "Request failed");
     return data;
+  }
+
+  async function loadLeads(v: "active" | "archived" = view, tok = token) {
+    const d = await api(`/api/admin/leads${v === "archived" ? "?archived=1" : ""}`, {}, tok);
+    setLeads(d.leads); setLog(d.emailLog);
+    if (d.counts) setCounts(d.counts);
+    if (v === "active") setStatsLeads(d.leads);
+    return d;
   }
 
   useEffect(() => {
@@ -48,8 +64,7 @@ export default function Dashboard() {
       if (!data.session) { router.push("/v1/login"); return; }
       setToken(data.session.access_token);
       try {
-        const d = await api("/api/admin/leads", {}, data.session.access_token);
-        setLeads(d.leads); setLog(d.emailLog);
+        await loadLeads("active", data.session.access_token);
       } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,13 +73,14 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     const weekAgo = Date.now() - 7 * 864e5;
     return {
-      total: leads.length,
-      new: leads.filter((l) => l.status === "new").length,
-      week: leads.filter((l) => new Date(l.created_at).getTime() > weekAgo).length,
-      pipeline: leads.filter((l) => !["won", "lost"].includes(l.status)).reduce((s, l) => s + (Number(l.estimate) || 0), 0),
-      won: leads.filter((l) => l.status === "won").length,
+      total: counts.active,
+      new: statsLeads.filter((l) => l.status === "new").length,
+      week: statsLeads.filter((l) => new Date(l.created_at).getTime() > weekAgo).length,
+      pipeline: statsLeads.filter((l) => !["won", "lost"].includes(l.status)).reduce((s, l) => s + (Number(l.estimate) || 0), 0),
+      won: statsLeads.filter((l) => l.status === "won").length,
+      archived: counts.archived,
     };
-  }, [leads]);
+  }, [statsLeads, counts]);
 
   const plans = useMemo(() => Array.from(new Set(leads.map((l) => l.plan).filter(Boolean))), [leads]);
   const filtered = leads.filter((l) =>
@@ -89,7 +105,42 @@ export default function Dashboard() {
     if (!selected) return;
     const d = await api("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id: selected.id, ...patch }) });
     setLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
+    setStatsLeads((ls) => ls.map((l) => (l.id === d.lead.id ? d.lead : l)));
     setSelected(d.lead); setMsg("Saved ✓");
+  }
+  async function switchView(v: "active" | "archived") {
+    if (v === view) return;
+    setView(v); setSelected(null); setMsg("");
+    try { await loadLeads(v); } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+  }
+  async function setArchived(l: Lead, archived: boolean) {
+    setBusyId(l.id); setMsg("");
+    try {
+      const d = await api("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id: l.id, archived }) });
+      setLeads((ls) => ls.filter((x) => x.id !== l.id));
+      setStatsLeads((ls) => archived ? ls.filter((x) => x.id !== l.id) : [d.lead, ...ls.filter((x) => x.id !== l.id)]);
+      setCounts((c) => archived
+        ? { active: Math.max(0, c.active - 1), archived: c.archived + 1 }
+        : { active: c.active + 1, archived: Math.max(0, c.archived - 1) });
+      if (selected?.id === l.id) setSelected(null);
+      setMsg(archived ? `🗄 Archived ${l.business}` : `♻️ Restored ${l.business} to active leads`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setBusyId("");
+  }
+  async function deleteLead(l: Lead) {
+    if (!window.confirm(`Delete ${l.business} (${l.name}) permanently?\n\nThis cannot be undone. Sent-email history is kept.`)) return;
+    setBusyId(l.id); setMsg("");
+    try {
+      await api("/api/admin/leads", { method: "DELETE", body: JSON.stringify({ id: l.id }) });
+      setLeads((ls) => ls.filter((x) => x.id !== l.id));
+      setStatsLeads((ls) => ls.filter((x) => x.id !== l.id));
+      setCounts((c) => l.archived_at
+        ? { ...c, archived: Math.max(0, c.archived - 1) }
+        : { ...c, active: Math.max(0, c.active - 1) });
+      if (selected?.id === l.id) setSelected(null);
+      setMsg(`🗑 Deleted ${l.business}`);
+    } catch (e: any) { if (e.message !== "unauthorized") setMsg(e.message); }
+    setBusyId("");
   }
   async function doPreview() {
     const d = await api("/api/admin/preview", { method: "POST", body: JSON.stringify({ subject, body }) });
@@ -100,8 +151,7 @@ export default function Dashboard() {
     try {
       await api("/api/admin/send-email", { method: "POST", body: JSON.stringify({ to, subject, body, template: templateId, leadId: selected?.id || null, newStatus: newStatus || undefined }) });
       setMsg(`Email sent to ${to} ✓`);
-      const d = await api("/api/admin/leads");
-      setLeads(d.leads); setLog(d.emailLog);
+      await loadLeads(view);
     } catch (e: any) { setMsg(e.message); }
     setSending(false);
   }
@@ -123,8 +173,16 @@ export default function Dashboard() {
 
         {msg ? <div style={{ ...card, padding: "14px 20px", marginBottom: 18, color: "#5a55d6", fontWeight: 600 }}>{msg}</div> : null}
 
+        <div style={{ display: "flex", gap: 8, marginBottom: 22, flexWrap: "wrap" }}>
+          {([["leads", "👥 Leads & emails"], ["bookkeeping", "🧾 Bookkeeping"]] as const).map(([t, l]) => (
+            <button key={t} onClick={() => setTab(t)} style={{ borderRadius: 999, padding: "11px 24px", fontWeight: 700, cursor: "pointer", fontSize: 15, border: "2px solid #7570f5", background: tab === t ? "#7570f5" : "#fff", color: tab === t ? "#fff" : "#5a55d6" }}>{l}</button>
+          ))}
+        </div>
+
+        {tab === "bookkeeping" ? <Bookkeeping api={api} leads={leads} setMsg={setMsg} /> : (<>
+
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 14, marginBottom: 22 }}>
-          {[["👥 Total leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won]].map(([label, v]) => (
+          {[["👥 Active leads", stats.total], ["🆕 New", stats.new], ["📅 This week", stats.week], ["💰 Pipeline est.", `$${stats.pipeline}`], ["🏆 Won", stats.won], ["🗄 Archived", stats.archived]].map(([label, v]) => (
             <div key={label as string} style={card}>
               <div style={{ color: "#7a7794", fontSize: 13, fontWeight: 700 }}>{label}</div>
               <div style={{ fontSize: 30, fontWeight: 800, marginTop: 4 }}>{v}</div>
@@ -135,7 +193,12 @@ export default function Dashboard() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(330px,1fr))", gap: 18, alignItems: "start" }}>
           {/* Leads */}
           <section style={card}>
-            <h2 style={{ margin: "0 0 16px", fontSize: 19 }}>Leads</h2>
+            <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>Leads</h2>
+            <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+              {([["active", `👥 Active (${counts.active})`], ["archived", `🗄 Archived (${counts.archived})`]] as const).map(([v, label]) => (
+                <button key={v} onClick={() => switchView(v)} style={{ borderRadius: 999, padding: "8px 16px", fontWeight: 700, cursor: "pointer", border: "2px solid #7570f5", background: view === v ? "#7570f5" : "#fff", color: view === v ? "#fff" : "#5a55d6" }}>{label}</button>
+              ))}
+            </div>
             <input placeholder="🔎 Search name, business, email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ ...input, marginBottom: 10 }} />
             <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={input}>
@@ -147,12 +210,19 @@ export default function Dashboard() {
                 {plans.map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
-            {filtered.length === 0 ? <p style={{ color: "#7a7794" }}>No leads match.</p> : filtered.map((l) => (
-              <button key={l.id} onClick={() => pickLead(l)} style={{ display: "block", width: "100%", textAlign: "left", background: selected?.id === l.id ? "#eceaff" : "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10, cursor: "pointer" }}>
-                <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
-                <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>
-                <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}</div>
-              </button>
+            {filtered.length === 0 ? <p style={{ color: "#7a7794" }}>{view === "archived" ? "No archived leads." : "No leads match."}</p> : filtered.map((l) => (
+              <div key={l.id} style={{ background: selected?.id === l.id ? "#eceaff" : "#f9f8ff", border: "1px solid #e6e4f5", borderRadius: 14, padding: "13px 16px", marginBottom: 10 }}>
+                <button onClick={() => pickLead(l)} style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer", color: "inherit", font: "inherit" }}>
+                  <span style={{ fontWeight: 700 }}>{l.business}</span>{" "}
+                  <span style={{ background: statusColors[l.status] || "#999", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>{l.status}</span>
+                  {l.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700 }}>🗄 Archived</span></> : null}
+                  <div style={{ color: "#7a7794", fontSize: 13, marginTop: 3 }}>{l.name} · {l.plan || "No plan"} · {new Date(l.created_at).toLocaleDateString()}{l.archived_at ? ` · archived ${new Date(l.archived_at).toLocaleDateString()}` : ""}</div>
+                </button>
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  <button disabled={busyId === l.id} onClick={() => setArchived(l, !l.archived_at)} style={{ ...smallBtn, opacity: busyId === l.id ? 0.5 : 1 }}>{l.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
+                  <button disabled={busyId === l.id} onClick={() => deleteLead(l)} style={{ ...dangerBtn, opacity: busyId === l.id ? 0.5 : 1 }}>🗑 Delete</button>
+                </div>
+              </div>
             ))}
           </section>
 
@@ -160,7 +230,7 @@ export default function Dashboard() {
           <section style={{ display: "grid", gap: 18 }}>
             {selected ? (
               <div style={card}>
-                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}</h2>
+                <h2 style={{ margin: "0 0 12px", fontSize: 19 }}>{selected.business}{selected.archived_at ? <>{" "}<span style={{ background: "#6b7280", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: 12, fontWeight: 700, verticalAlign: "middle" }}>🗄 Archived</span></> : null}</h2>
                 <p style={{ color: "#3d3a52", lineHeight: 1.7, margin: "0 0 14px", fontSize: 15 }}>
                   👤 {selected.name}<br />✉️ {selected.email}{selected.phone ? <><br />📞 {selected.phone}</> : null}
                   <br />📦 {selected.plan || "—"}{selected.estimate ? ` · Est. $${selected.estimate}` : ""}
@@ -173,7 +243,11 @@ export default function Dashboard() {
                 </select>
                 <label style={{ fontSize: 13, fontWeight: 700, color: "#7a7794" }}>NOTES</label>
                 <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} style={{ ...input, margin: "6px 0 12px", resize: "vertical" }} placeholder="Private notes…" />
-                <button onClick={() => updateLead({ notes })} style={btn}>Save notes</button>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  <button onClick={() => updateLead({ notes })} style={btn}>Save notes</button>
+                  <button disabled={busyId === selected.id} onClick={() => setArchived(selected, !selected.archived_at)} style={{ ...smallBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>{selected.archived_at ? "♻️ Unarchive" : "🗄 Archive"}</button>
+                  <button disabled={busyId === selected.id} onClick={() => deleteLead(selected)} style={{ ...dangerBtn, padding: "10px 18px", opacity: busyId === selected.id ? 0.5 : 1 }}>🗑 Delete</button>
+                </div>
               </div>
             ) : (
               <div style={card}><p style={{ color: "#7a7794", margin: 0 }}>👈 Pick a lead to see details, or compose an email below.</p></div>
@@ -214,6 +288,7 @@ export default function Dashboard() {
             ) : null}
           </section>
         </div>
+        </>)}
       </div>
     </main>
   );
