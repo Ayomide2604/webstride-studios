@@ -109,10 +109,15 @@ async function sendBillingEmail(supabase: any, inv: any, kind: "invoice" | "rece
     from, to: inv.client_email, replyTo: "info@webstridestudios.ca", subject, html, text,
   });
   if (error) return { error: error.message };
-  await supabase.from("email_log").insert({
+  const logRow = {
     lead_id: inv.lead_id || null, to_email: inv.client_email, subject,
-    template: kind === "invoice" ? "invoice" : "receipt",
-  });
+    template: kind === "invoice" ? "invoice" : "receipt", body: text,
+  };
+  const { error: logError } = await supabase.from("email_log").insert(logRow);
+  if (logError) {
+    const { body: _b, ...withoutBody } = logRow;
+    await supabase.from("email_log").insert(withoutBody);
+  }
   return { ok: true };
 }
 
