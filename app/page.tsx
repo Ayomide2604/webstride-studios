@@ -166,14 +166,14 @@ export default function Home() {
     if (!valid()) return;
     const subject = encodeURIComponent(`Website enquiry — ${form.business.trim()}`);
     const body = encodeURIComponent(projectText());
-    window.location.href = `mailto:theolowuayo@gmail.com?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:webstridestudios@gmail.com?subject=${subject}&body=${body}`;
   }
 
   async function copyDetails() {
     if (!valid()) return;
     try {
       await navigator.clipboard.writeText(projectText());
-      setNote("Copied — paste it into an email to theolowuayo@gmail.com.");
+      setNote("Copied — paste it into an email to webstridestudios@gmail.com.");
     } catch {
       setNote("Copy didn't work in this browser — use the send button instead.");
     }
@@ -188,7 +188,9 @@ export default function Home() {
         <div className="container">
           <a href="#top" className="navbar-brand pe-sm-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/assets/img/logo.svg" width={52} height={52} alt="Webstride Studios logo" className="brand-logo" />
+            <img src="/assets/img/logo.svg" width={146} height={48} alt="Webstride Studios logo" className="brand-logo logo-light-variant" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assets/img/logo-light.svg" width={146} height={48} alt="Webstride Studios logo" className="brand-logo logo-dark-variant" />
           </a>
           <div className="form-check form-switch mode-switch pe-lg-1 ms-auto me-4">
             <input
@@ -348,7 +350,7 @@ export default function Home() {
                 height={600}
                 loading="lazy"
                 alt="Website design work on a laptop at a tidy desk"
-                className="img-fluid rounded-4 shadow-sm"
+                className="img-fluid rounded-4 shadow-sm about-photo"
               />
             </div>
             <div className="col-lg-6 reveal">
@@ -520,8 +522,8 @@ export default function Home() {
                 <p>Tell us a little about your business and we&apos;ll reply with next steps and a quote.</p>
                 <p className="mb-2">
                   <i className="bx bx-envelope me-2"></i>
-                  <a href="mailto:theolowuayo@gmail.com" style={{ color: "#010101", fontWeight: 700 }}>
-                    theolowuayo@gmail.com
+                  <a href="mailto:webstridestudios@gmail.com" style={{ color: "#010101", fontWeight: 700 }}>
+                    webstridestudios@gmail.com
                   </a>
                 </p>
                 <p className="mb-2">
@@ -624,7 +626,9 @@ export default function Home() {
           <div className="row g-4">
             <div className="col-lg-5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/img/logo.svg" width={52} height={52} loading="lazy" alt="Webstride Studios logo" className="brand-logo mb-3" />
+              <img src="/assets/img/logo.svg" width={170} height={56} loading="lazy" alt="Webstride Studios logo" className="footer-logo logo-light-variant mb-3" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/assets/img/logo-light.svg" width={170} height={56} loading="lazy" alt="Webstride Studios logo" className="footer-logo logo-dark-variant mb-3" />
               <p className="text-body-secondary mb-0">
                 Modern websites for Edmonton local businesses — trades, salons, clinics and
                 more. Plans from $49/month or a $499 flat fee.
@@ -650,7 +654,7 @@ export default function Home() {
             </div>
             <div className="col-lg-3">
               <h3 className="h6 text-uppercase">Contact</h3>
-              <p className="mb-1"><a href="mailto:theolowuayo@gmail.com">theolowuayo@gmail.com</a></p>
+              <p className="mb-1"><a href="mailto:webstridestudios@gmail.com">webstridestudios@gmail.com</a></p>
               <p className="mb-1"><a href="tel:+14376855676">437-685-5676</a></p>
               <p className="text-body-secondary mb-0">Edmonton, Alberta, Canada</p>
             </div>

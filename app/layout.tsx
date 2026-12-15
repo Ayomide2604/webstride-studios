@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+// Bootstrap 5 (npm dependency). Silicon's theme.min.css (linked in <head>
+// below) is built on Bootstrap and loads after it, so Silicon components
+// and variables win where they overlap.
+import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 
 export const metadata: Metadata = {

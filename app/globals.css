@@ -45,11 +45,42 @@
 .text-primary { color: #5b56e8 !important; }
 [data-bs-theme="dark"] .text-primary { color: #a5a1ff !important; }
 .bg-primary { background-color: #7570f5 !important; }
-.brand-logo { height: 52px; width: auto; }
-[data-bs-theme="dark"] .brand-logo {
-  background: #fff;
-  border-radius: .75rem;
-  padding: .2rem .45rem;
+/* Header: solid background so nav never floats transparent over content */
+.header.navbar {
+  background-color: #fff;
+  border-bottom: 1px solid rgba(117, 112, 245, .18);
+  box-shadow: 0 .25rem 1rem rgba(1, 1, 1, .08);
+  min-height: 76px;
+  padding-top: .65rem;
+  padding-bottom: .65rem;
+  z-index: 1030;
+}
+[data-bs-theme="dark"] .header.navbar {
+  background-color: #17142e;
+  border-bottom-color: rgba(165, 161, 255, .22);
+  box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .45);
+}
+.header .navbar-brand { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; }
+.header .navbar-nav .nav-link { padding-top: .65rem; padding-bottom: .65rem; }
+/* Anchors clear the fixed header */
+section[id], main[id] { scroll-margin-top: 96px; }
+/* Cropped logo (viewBox trimmed to artwork) — legible at header size */
+.brand-logo { height: 48px; width: auto; max-width: 180px; }
+.footer-logo { height: 56px; width: auto; max-width: 210px; }
+.logo-dark-variant { display: none; }
+[data-bs-theme="dark"] .logo-light-variant { display: none; }
+[data-bs-theme="dark"] .logo-dark-variant { display: block; }
+/* About photo: constrained, balanced with text column */
+.about-photo {
+  width: 100%;
+  height: 420px;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: 1.25rem;
+}
+@media (max-width: 991.98px) {
+  .about-photo { height: 300px; max-height: 300px; }
+  .brand-logo { height: 42px; max-width: 150px; }
 }
 .hero-gradient {
   background: linear-gradient(180deg, rgba(117, 112, 245, .14), rgba(117, 112, 245, 0) 70%);
