@@ -244,3 +244,20 @@ Setup:
    you again. API: `/api/admin/suppression` (list / `?email=` check /
    add / edit / remove, same admin auth). Note: invoice/receipt
    (transactional) emails are not blocked by this list.
+10. Manual leads + editing + source: run `supabase/leads-source.sql`
+    once in the SQL Editor **before** deploying (adds `source` +
+    `business_type` to `leads`; existing rows backfill to
+    `contact_form`). Lead source distinguishes origin:
+    **🌐 Contact form** (`contact_form`, website submissions — set
+    automatically) vs **📣 Outbound email** (`outbound_email`,
+    cold-outreach prospects), plus `manual` / `other`. In the
+    dashboard: **+ Add lead** adds a prospect manually (business +
+    email required, contact name optional — edit it later once
+    verified; duplicate active email is rejected with 409 unless
+    `force`), **✏️ Edit lead** on a lead's detail edits
+    name/business/email/phone/business type/plan/estimate/message/
+    status/notes/source, leads show a source badge, and the list
+    filters by source. API: `POST /api/admin/leads` (create),
+    `PATCH /api/admin/leads` (edit fields + status/notes/archive),
+    same admin auth. If the SQL has not run yet, saves still work
+    but source/business type are dropped with a warning.
