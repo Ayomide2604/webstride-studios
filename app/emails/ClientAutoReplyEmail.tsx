@@ -15,9 +15,7 @@ export default function ClientAutoReplyEmail({ lead }: { lead: LeadData }) {
         <Container style={{ maxWidth: "600px", margin: "0 auto" }}>
           {/* Gradient header */}
           <Section style={{ backgroundColor: brand.purple, backgroundImage: `linear-gradient(135deg, ${brand.purple} 0%, #9a94ff 100%)`, borderRadius: "20px 20px 0 0", padding: "28px 36px" }}>
-            <Section style={{ backgroundColor: "#ffffff", borderRadius: "14px", padding: "10px 14px", width: "208px", marginBottom: "18px" }}>
-              <Img src={brand.logoUrl} alt="Webstride Studios" width="180" style={{ display: "block" }} />
-            </Section>
+            <Img src={brand.logoUrl} alt="Webstride Studios" width="180" style={{ display: "block", marginBottom: "18px" }} />
             <Text style={{ color: "#ffffff", fontSize: "26px", fontWeight: 800, lineHeight: "32px", margin: "0 0 6px" }}>
               Thanks, {firstName}! 👋
             </Text>

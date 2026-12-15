@@ -12,11 +12,10 @@ export const brand = {
   white: "#ffffff",
   green: "#16a34a",
   greenBg: "#e8f7ee",
-  // PNG logo (cropped from Ayomide's uploaded PNG, transparent) on live domain.
+  // All-white PNG logo (transparent) sitting directly on the purple header.
   // SVG is blocked by Gmail/Outlook, so emails must use PNG.
-  // Shown on a white rounded card in the purple header.
-  // All-white version for dark backgrounds: /logo-email-light.png
-  logoUrl: "https://www.webstridestudios.ca/logo-email.png",
+  // Colour version (black/purple text, for light backgrounds): /logo-email.png
+  logoUrl: "https://www.webstridestudios.ca/logo-email-light.png",
   siteUrl: "https://www.webstridestudios.ca",
   blogUrl: "https://www.webstridestudios.ca/blog",
   contactEmail: "info@webstridestudios.ca",
