@@ -35,12 +35,12 @@ export default function SiteFooter() {
               <img src="/assets/img/logo-light.svg" width={170} height={56} loading="lazy" alt="Webstride Studios logo" className="footer-logo logo-dark-variant" />
             </a>
             <p className="text-body-secondary mb-3">
-              Modern websites for Edmonton local businesses — trades, salons, clinics and
+              Modern websites for local businesses across Canada — trades, salons, clinics and
               more. Plans from $49/month or a $499 flat fee.
             </p>
             <p className="footer-founder mb-3">
               <i className="bx bx-map-pin me-2" aria-hidden="true"></i>
-              Edmonton, Alberta
+              Based in Edmonton, Alberta — serving businesses across Canada
             </p>
             <div className="d-flex gap-2">
               {socials.map(([icon, label, href]) => (
@@ -98,7 +98,7 @@ export default function SiteFooter() {
               <li>
                 <span>
                   <i className="bx bx-map-pin" aria-hidden="true"></i>
-                  Edmonton, Alberta, Canada
+                  Based in Edmonton, Alberta — serving businesses across Canada, Canada
                 </span>
               </li>
               <li>
