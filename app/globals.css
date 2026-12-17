@@ -83,8 +83,18 @@ section[id], main[id] { scroll-margin-top: 96px; }
   .brand-logo { height: 42px; max-width: 150px; }
 }
 .hero-gradient {
-  background: linear-gradient(180deg, rgba(117, 112, 245, .14), rgba(117, 112, 245, 0) 70%);
+  background: linear-gradient(180deg, rgba(117, 112, 245, .16), var(--si-body-bg, #fff) 88%);
+  color: #17142e;
 }
+.hero-gradient .text-body-secondary { color: #3d3a5c !important; }
+.hero-gradient .badge.text-primary { color: #4741d6 !important; background-color: rgba(117,112,245,.16) !important; }
+[data-bs-theme="dark"] .hero-gradient {
+  background: linear-gradient(180deg, rgba(117, 112, 245, .28), #17142e 88%);
+  color: #f4f3ff;
+}
+[data-bs-theme="dark"] .hero-gradient .text-body-secondary { color: #d8d5ff !important; }
+[data-bs-theme="dark"] .hero-gradient .badge.text-primary { color: #e6e4ff !important; background-color: rgba(117,112,245,.35) !important; }
+[data-bs-theme="dark"] .hero-gradient .btn-outline-primary { --si-btn-color: #ffffff; --si-btn-border-color: #a5a1ff; }
 .preview-shell {
   border-radius: 1.25rem;
   overflow: hidden;
@@ -306,6 +316,7 @@ section[id], main[id] { scroll-margin-top: 96px; }
 /* Dark mode: logo ALL WHITE (header + footer) */
 [data-bs-theme="dark"] .logo-dark-variant { filter: brightness(0) invert(1); }
 .lottie-wrap { min-height: 220px; display: grid; place-items: center; }
+.hero-mockup { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; border-radius: 1.25rem; box-shadow: 0 1rem 2.5rem rgba(1,1,1,.14); }
 .cta-band { background: linear-gradient(135deg, #7570f5, #a5a1ff); color: #010101; border-radius: 1.5rem; padding: 3rem 1.5rem; }
 .cta-band h2 { color: #010101; }
 .estimate-box { background: rgba(117,112,245,.12); border: 1px solid rgba(117,112,245,.3); border-radius: 1rem; padding: 1.25rem; }
@@ -318,16 +329,40 @@ details.card summary::-webkit-details-marker { display: none; }
 
 /* Mobile responsiveness */
 @media (max-width: 991.98px) {
-  .page-hero { padding: 7.5rem 0 2.5rem; }
+  .page-hero { padding: 7.5rem 0 2.5rem; overflow-x: clip; }
   .lottie-wrap { min-height: 0; max-width: 340px; margin: 0 auto; }
   .lottie-wrap lottie-player { max-width: 340px !important; }
+  .hero-mockup { max-width: 560px; }
 }
 @media (max-width: 575.98px) {
-  .page-hero { padding: 6.5rem 0 2rem; }
+  .page-hero { padding: 6.5rem 0 2rem; overflow-x: clip; }
   .page-hero h1, .display-4 { font-size: 2rem; line-height: 1.15; }
   .lottie-wrap { max-width: 260px; }
   .lottie-wrap lottie-player { max-width: 260px !important; }
-  .btn-lg { width: 100%; }
+  .hero-mockup { max-width: 100%; border-radius: 1rem; }
+  .btn-lg { width: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
   .cta-band { padding: 2rem 1rem; }
   .work-photo { height: 180px; }
+}
+
+/* Sticky mobile CTA bar */
+.mobile-cta-bar { display: none; }
+@media (max-width: 767.98px) {
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .mobile-cta-bar {
+    display: flex; gap: .5rem; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1040;
+    padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+    background: rgba(255,255,255,.96); border-top: 1px solid rgba(117,112,245,.25);
+    box-shadow: 0 -.5rem 1.5rem rgba(1,1,1,.12); backdrop-filter: blur(8px);
+  }
+  [data-bs-theme="dark"] .mobile-cta-bar { background: rgba(23,20,46,.96); }
+  .mobile-cta-bar a {
+    min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+    border-radius: .85rem; font-weight: 700; text-decoration: none; padding: .65rem .8rem;
+  }
+  .mobile-cta-primary { flex: 1.4; background: #7570f5; color: #010101; }
+  .mobile-cta-secondary { flex: 1; border: 1.5px solid #7570f5; color: #4741d6; background: transparent; }
+  [data-bs-theme="dark"] .mobile-cta-secondary { color: #e6e4ff; border-color: #a5a1ff; }
+  .social-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+  .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
 }

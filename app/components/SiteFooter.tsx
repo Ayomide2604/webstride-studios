@@ -19,8 +19,7 @@ const plans = [
 const socials = [
   ["bxl-instagram", "Webstride Studios on Instagram", "https://www.instagram.com/webstridestudiosca"],
   ["bxl-facebook", "Webstride Studios on Facebook", "https://www.facebook.com/people/WebStride-Studios/61576289017101/"],
-  ["bxl-yelp", "Webstride Studios on Yelp", "#"],
-  ["bxl-google", "Webstride Studios on Google", "https://www.google.com/maps/search/Webstride+Studios+Edmonton"],
+  ["bxl-google", "Webstride Studios on Google", "https://maps.app.goo.gl/bBdgqKSvzo7yDG4z5?g_st=ic"],
 ] as const;
 
 export default function SiteFooter() {
@@ -125,6 +124,11 @@ export default function SiteFooter() {
             Built in Edmonton for local businesses
           </p>
         </div>
+      </div>
+          <div className="mobile-cta-bar" role="navigation" aria-label="Quick actions">
+        <a href="/contact" className="mobile-cta-primary">Start your website</a>
+        <a href="tel:+14376855676" className="mobile-cta-secondary" aria-label="Call 437-685-5676"><i className="bx bx-phone" aria-hidden="true"></i>Call</a>
+        <a href="https://wa.me/14376855676" className="mobile-cta-secondary" aria-label="WhatsApp Webstride Studios" target="_blank" rel="noreferrer"><i className="bx bxl-whatsapp" aria-hidden="true"></i>WhatsApp</a>
       </div>
     </footer>
   );

@@ -107,14 +107,14 @@ export default async function BlogPost({
                       <i className="bx bx-user" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <h2 className="h6 mb-1">Written by Michael</h2>
+                      <h2 className="h6 mb-1">Written by Webstride Studios</h2>
                       <p className="text-body-secondary mb-2">
-                        Michael is the founder of Webstride Studios in Edmonton. He builds
+                        Webstride Studios is an Edmonton web design studio. We build
                         websites for trades, salons, clinics, and other local businesses —
                         plans from $49/month or a $499 flat fee.
                       </p>
                       <a href="/contact" className="blog-read-more">
-                        Talk to Michael
+                        Talk to us
                         <i className="bx bx-right-arrow-alt ms-1" aria-hidden="true"></i>
                       </a>
                     </div>
