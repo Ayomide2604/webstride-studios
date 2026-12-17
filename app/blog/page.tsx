@@ -6,7 +6,7 @@ import { posts, formatDate } from "../lib/posts";
 export const metadata: Metadata = {
   title: "Blog — Webstride Studios",
   description:
-    "Practical advice for Edmonton local businesses on websites, Google, and getting more customers online — from Michael at Webstride Studios.",
+    "Practical advice for Edmonton local businesses on websites, Google, and getting more customers online — from the Webstride Studios team.",
 };
 
 export default function BlogIndex() {
@@ -25,7 +25,7 @@ export default function BlogIndex() {
             </h1>
             <p className="fs-lg text-body-secondary mb-0 blog-hero-lead">
               Websites, Google, pricing, and getting found by nearby customers — explained
-              plainly by Michael, founder of Webstride Studios. No jargon, no hype.
+              plainly by the Webstride Studios team. No jargon, no hype.
             </p>
           </div>
         </section>
