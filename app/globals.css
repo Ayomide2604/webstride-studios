@@ -345,24 +345,21 @@ details.card summary::-webkit-details-marker { display: none; }
   .work-photo { height: 180px; }
 }
 
-/* Sticky mobile CTA bar */
-.mobile-cta-bar { display: none; }
+/* Floating WhatsApp button (mobile only) */
+.wa-float { display: none; }
 @media (max-width: 767.98px) {
-  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  .mobile-cta-bar {
-    display: flex; gap: .5rem; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1040;
-    padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
-    background: rgba(255,255,255,.96); border-top: 1px solid rgba(117,112,245,.25);
-    box-shadow: 0 -.5rem 1.5rem rgba(1,1,1,.12); backdrop-filter: blur(8px);
+  .wa-float {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: fixed; right: 1rem; bottom: calc(1rem + env(safe-area-inset-bottom));
+    width: 56px; height: 56px; border-radius: 50%; z-index: 1040;
+    background: #25d366; color: #fff; font-size: 1.9rem; line-height: 1;
+    text-decoration: none; box-shadow: 0 .5rem 1.5rem rgba(1,1,1,.28);
   }
-  [data-bs-theme="dark"] .mobile-cta-bar { background: rgba(23,20,46,.96); }
-  .mobile-cta-bar a {
-    min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
-    border-radius: .85rem; font-weight: 700; text-decoration: none; padding: .65rem .8rem;
-  }
-  .mobile-cta-primary { flex: 1.4; background: #7570f5; color: #010101; }
-  .mobile-cta-secondary { flex: 1; border: 1.5px solid #7570f5; color: #4741d6; background: transparent; }
-  [data-bs-theme="dark"] .mobile-cta-secondary { color: #e6e4ff; border-color: #a5a1ff; }
+  .wa-float:hover, .wa-float:focus-visible { color: #fff; background: #1ebe5b; }
+  .wa-float:focus-visible { outline: 3px solid #7570f5; outline-offset: 3px; }
   .social-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
   .footer-links a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-float { transition: none; }
 }
