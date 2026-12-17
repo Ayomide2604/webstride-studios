@@ -4,7 +4,7 @@ import SiteFooter from "./components/SiteFooter";
 import { CtaBand } from "./components/PageHero";
 import { services, plans } from "./lib/siteData";
 import { posts } from "./lib/posts";
-export const metadata: Metadata = { title: "Webstride Studios — Websites for Edmonton Local Businesses", description: "Modern, mobile-friendly websites for Edmonton trades, salons, clinics and local businesses. Plans from $49/month or a $499 flat fee." };
+export const metadata: Metadata = { title: "Edmonton Web Design for Local Businesses", description: "Websites that bring Edmonton customers to your door — for trades, salons, clinics and cafés. Free homepage mockup, hosting included on plans from $49/month, or $499 flat fee.", alternates: { canonical: "/" } };
 export default function Home() {
   return <>
     <SiteHeader active="home" />
@@ -12,13 +12,13 @@ export default function Home() {
       <section className="hero-gradient page-hero"><div className="container"><div className="row align-items-center g-5">
         <div className="col-lg-6">
           <span className="badge bg-primary bg-opacity-10 text-primary fs-sm mb-3"><i className="bx bx-map-pin me-1" aria-hidden="true"></i>Edmonton web design for local businesses</span>
-          <h1 className="display-4 fw-bold mb-3">A website that helps local customers <span className="text-primary">find you, trust you, and call you.</span></h1>
-          <p className="fs-lg text-body-secondary pb-2">Webstride Studios builds modern, mobile-friendly websites for trades, salons and barbers, clinics, cafés and other Edmonton businesses — without the big-agency price tag.</p>
+          <h1 className="display-4 fw-bold mb-3">Websites that bring Edmonton customers <span className="text-primary">to your door.</span></h1>
+          <p className="fs-lg text-body-secondary pb-2">We build modern, mobile-friendly websites for Edmonton trades, salons and barbers, clinics and cafés — so nearby customers can find you, trust you, and call you. Without the big-agency price tag.</p>
           <div className="d-flex flex-column flex-sm-row gap-3 pt-2">
             <a href="/pricing" className="btn btn-primary btn-lg"><i className="bx bx-purchase-tag me-1" aria-hidden="true"></i>See plans from $49/month</a>
             <a href="/contact" className="btn btn-outline-primary btn-lg"><i className="bx bx-message-dots me-1" aria-hidden="true"></i>Get a free quote</a>
           </div>
-          <ul className="check-list pt-4 mb-0"><li>Mobile-friendly design that loads fast</li><li>Tap-to-call, directions, hours and reviews up front</li><li>Monthly plans or a one-time flat fee — your choice</li></ul>
+          <ul className="check-list pt-4 mb-0"><li>Mobile-friendly design that loads fast</li><li>Tap-to-call, directions, hours and reviews up front</li><li>Free homepage mockup before you commit</li><li>Hosting included on monthly plans · no setup fee</li></ul>
         </div>
         <div className="col-lg-6">
           {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/assets/img/photos/hero-mockup.webp" srcSet="/assets/img/photos/hero-mockup-800.webp 800w, /assets/img/photos/hero-mockup.webp 1400w" sizes="(max-width: 575.98px) 100vw, (max-width: 991.98px) 560px, 640px" alt="Modern trades business website shown on desktop and mobile with quote form and reviews" className="hero-mockup" width={1400} height={666} fetchPriority="high" />
@@ -30,7 +30,7 @@ export default function Home() {
         <p className="text-center pt-4 mb-0"><a href="/services" className="btn btn-outline-primary">Explore services</a></p>
       </section>
       <section className="container py-4"><div className="row align-items-center g-5">
-        <div className="col-lg-6">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/assets/img/photos/studio.jpg" loading="lazy" alt="Website design work on a laptop at a tidy desk" className="img-fluid rounded-4 shadow-sm about-photo" /></div>
+        <div className="col-lg-6">{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/assets/img/photos/studio.jpg" loading="lazy" alt="Edmonton web designer building a local business website on a laptop" className="img-fluid rounded-4 shadow-sm about-photo" /></div>
         <div className="col-lg-6"><span className="badge bg-primary bg-opacity-10 text-primary fs-sm mb-3"><i className="bx bx-user me-1" aria-hidden="true"></i>About Webstride Studios</span>
         <h2 className="h1 pb-2">Local, personal, and easy to work with</h2>
         <p className="text-body-secondary">Webstride Studios is an Edmonton web design studio built for local businesses. We design, build and maintain modern websites for trades, salons, clinics, cafés and neighbourhood businesses — clear pricing, no jargon, and support that actually replies.</p>
