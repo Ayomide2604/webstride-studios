@@ -3,21 +3,21 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 
 const SITE_URL = "https://www.webstridestudios.ca";
-const TITLE = "Edmonton Web Design for Local Businesses | Webstride Studios";
+const TITLE = "Web Design for Local Businesses | Webstride Studios";
 const DESCRIPTION =
-  "Webstride Studios builds modern, mobile-friendly websites for Edmonton trades, salons, clinics and cafés. Free homepage mockup, hosting included on monthly plans from $49/month, or a $499 flat fee.";
+  "Webstride Studios builds modern, mobile-friendly websites for local businesses across Canada — trades, salons, clinics and cafés. Based in Edmonton, serving businesses Canada-wide. Free homepage mockup, hosting included on monthly plans from $49/month, or a $499 flat fee.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: TITLE, template: "%s | Webstride Studios" },
   description: DESCRIPTION,
   keywords: [
-    "Edmonton web design",
-    "website designer Edmonton",
-    "small business website Edmonton",
-    "web design for trades Edmonton",
-    "salon website Edmonton",
-    "clinic website Edmonton",
+    "web design Canada",
+    "website designer Canada",
+    "small business website Canada",
+    "web design for trades Canada",
+    "salon website Canada",
+    "clinic website Canada",
   ],
   authors: [{ name: "Webstride Studios" }],
   creator: "Webstride Studios",
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     siteName: "Webstride Studios",
     type: "website",
     locale: "en_CA",
-    images: [{ url: "/assets/img/photos/hero-mockup.webp", width: 1400, height: 666, alt: "Modern Edmonton business website shown on desktop and mobile" }],
+    images: [{ url: "/assets/img/photos/hero-mockup.webp", width: 1400, height: 666, alt: "Modern local business website shown on desktop and mobile" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -50,7 +50,7 @@ const localBusinessSchema = {
   telephone: "+1-437-685-5676",
   priceRange: "$49-$499",
   address: { "@type": "PostalAddress", addressLocality: "Edmonton", addressRegion: "AB", addressCountry: "CA" },
-  areaServed: { "@type": "City", name: "Edmonton" },
+  areaServed: [{ "@type": "Country", name: "Canada" }, { "@type": "AdministrativeArea", name: "Alberta" }],
   sameAs: [
     "https://maps.app.goo.gl/bBdgqKSvzo7yDG4z5?g_st=ic",
     "https://www.instagram.com/webstridestudiosca",
