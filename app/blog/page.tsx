@@ -4,7 +4,8 @@ import SiteFooter from "../components/SiteFooter";
 import { posts, formatDate } from "../lib/posts";
 
 export const metadata: Metadata = {
-  title: "Blog — Webstride Studios",
+  title: "Edmonton Small Business Website Advice",
+  alternates: { canonical: "/blog" },
   description:
     "Practical advice for Edmonton local businesses on websites, Google, and getting more customers online — from the Webstride Studios team.",
 };
