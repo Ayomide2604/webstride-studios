@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import { CtaBand } from "./components/PageHero";
@@ -22,7 +21,7 @@ export default function Home() {
           <ul className="check-list pt-4 mb-0"><li>Mobile-friendly design that loads fast</li><li>Tap-to-call, directions, hours and reviews up front</li><li>Monthly plans or a one-time flat fee — your choice</li></ul>
         </div>
         <div className="col-lg-6">
-          <div className="lottie-wrap" aria-hidden="true"><lottie-player src="/assets/json/animation-digital-agency.json" background="transparent" speed="1" loop autoplay style={{width:"100%",maxWidth:560,margin:"0 auto"}}></lottie-player></div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}<img src="/assets/img/photos/hero-mockup.webp" srcSet="/assets/img/photos/hero-mockup-800.webp 800w, /assets/img/photos/hero-mockup.webp 1400w" sizes="(max-width: 575.98px) 100vw, (max-width: 991.98px) 560px, 640px" alt="Modern trades business website shown on desktop and mobile with quote form and reviews" className="hero-mockup" width={1400} height={666} fetchPriority="high" />
         </div>
       </div></div></section>
       <section className="container py-5">
@@ -49,6 +48,5 @@ export default function Home() {
       <CtaBand />
     </main>
     <SiteFooter />
-    <Script src="/assets/vendor/@lottiefiles/lottie-player/dist/lottie-player.js" strategy="lazyOnload" />
   </>;
 }
