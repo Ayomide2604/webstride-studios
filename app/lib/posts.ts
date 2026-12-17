@@ -34,7 +34,7 @@ export const posts: Post[] = [
     icon: "bx-globe",
     date: "2026-12-14",
     readTime: "4 min read",
-    author: "Michael",
+    author: "Webstride Studios team",
     photo: "/assets/img/photos/trades.webp",
     photoAlt: "A tradesperson at work on a job in Edmonton",
     sections: [
@@ -82,7 +82,7 @@ export const posts: Post[] = [
     icon: "bx-group",
     date: "2026-12-10",
     readTime: "4 min read",
-    author: "Michael",
+    author: "Webstride Studios team",
     photo: "/assets/img/photos/salon.jpg",
     photoAlt: "A hair stylist working with a client in a bright Edmonton salon",
     sections: [
@@ -127,7 +127,7 @@ export const posts: Post[] = [
     icon: "bx-wallet",
     date: "2026-12-06",
     readTime: "5 min read",
-    author: "Michael",
+    author: "Webstride Studios team",
     photo: "/assets/img/photos/studio.jpg",
     photoAlt: "Website design work on a laptop at a tidy desk",
     sections: [
