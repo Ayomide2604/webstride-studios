@@ -98,7 +98,7 @@ export default function SiteFooter() {
               <li>
                 <span>
                   <i className="bx bx-map-pin" aria-hidden="true"></i>
-                  Based in Edmonton, Alberta — serving businesses across Canada, Canada
+                  Based in Edmonton, Alberta — serving businesses across Canada
                 </span>
               </li>
               <li>
