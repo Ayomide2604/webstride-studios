@@ -125,11 +125,16 @@ export default function SiteFooter() {
           </p>
         </div>
       </div>
-          <div className="mobile-cta-bar" role="navigation" aria-label="Quick actions">
-        <a href="/contact" className="mobile-cta-primary">Start your website</a>
-        <a href="tel:+14376855676" className="mobile-cta-secondary" aria-label="Call 437-685-5676"><i className="bx bx-phone" aria-hidden="true"></i>Call</a>
-        <a href="https://wa.me/14376855676" className="mobile-cta-secondary" aria-label="WhatsApp Webstride Studios" target="_blank" rel="noreferrer"><i className="bx bxl-whatsapp" aria-hidden="true"></i>WhatsApp</a>
-      </div>
+      <a
+        href="https://wa.me/14376855676"
+        className="wa-float"
+        aria-label="Chat with Webstride Studios on WhatsApp"
+        title="Chat on WhatsApp"
+        target="_blank"
+        rel="noreferrer"
+      >
+        <i className="bx bxl-whatsapp" aria-hidden="true"></i>
+      </a>
     </footer>
   );
 }
