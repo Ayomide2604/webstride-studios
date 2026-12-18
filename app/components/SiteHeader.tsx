@@ -16,10 +16,10 @@ const pageLabel: Record<SitePage, string> = { home: "Home", services: "Services"
 
 export default function SiteHeader({ active }: { active?: SitePage }) {
   const [dark, setDark] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false); const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    setDark(document.documentElement.getAttribute("data-bs-theme") === "dark");
+    setDark(document.documentElement.getAttribute("data-bs-theme") === "dark"); const onScroll = () => setScrolled(window.scrollY > 8); onScroll(); window.addEventListener("scroll", onScroll, { passive: true }); return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   function toggleTheme(checked: boolean) {
@@ -31,7 +31,7 @@ export default function SiteHeader({ active }: { active?: SitePage }) {
   }
 
   return (
-    <header className="header navbar navbar-expand-lg fixed-top shadow-sm">
+    <header className={`header navbar navbar-expand-lg fixed-top shadow-sm${scrolled ? " header-scrolled" : ""}`}> 
       <div className="container">
         <a href="/" className="navbar-brand pe-sm-3" aria-label="Webstride Studios home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
