@@ -109,8 +109,8 @@ export default async function BlogPost({
                     <div>
                       <h2 className="h6 mb-1">Written by Webstride Studios</h2>
                       <p className="text-body-secondary mb-2">
-                        Webstride Studios is an Edmonton web design studio. We build
-                        websites for trades, salons, clinics, and other local businesses —
+                        Webstride Studios is a web design studio based in Edmonton, serving businesses across Canada. We build
+                        websites for trades, salons, clinics, and other local businesses across Canada —
                         plans from $49/month or a $499 flat fee.
                       </p>
                       <a href="/contact" className="blog-read-more">

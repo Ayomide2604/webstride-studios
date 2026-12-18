@@ -67,7 +67,7 @@ export const posts: Post[] = [
       {
         heading: "What it costs with Webstride Studios",
         paragraphs: [
-          "We build websites for Edmonton local businesses on simple monthly plans — Starter at $49/month, Growth at $99/month, and Pro at $149/month — or a $499 flat fee if you'd rather pay once. Hosting, SSL, and updates are handled for you on the monthly plans, so there's nothing technical on your plate.",
+          "We build websites for local businesses across Canada on simple monthly plans — Starter at $49/month, Growth at $99/month, and Pro at $149/month — or a $499 flat fee if you'd rather pay once. Hosting, SSL, and updates are handled for you on the monthly plans, so there's nothing technical on your plate.",
           "Not sure which fits? Tell us about your business and we'll reply with honest next steps and a quote — no pressure, and we'll tell you plainly if a website isn't worth it for you yet.",
         ],
       },

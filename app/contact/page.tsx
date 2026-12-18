@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "../components/SiteHeader"; import SiteFooter from "../components/SiteFooter";
 import PageHero from "../components/PageHero"; import ContactForm from "../components/ContactForm";
-export const metadata:Metadata={title:"Get a Free Website Quote in Edmonton",description:"Get a free quote and homepage mockup for your Edmonton business website. Tell us about your business — we reply within 1 business day.",alternates:{canonical:"/contact"}};
+export const metadata:Metadata={title:"Get a Free Website Quote",description:"Get a free quote and homepage mockup for your business website, wherever you are in Canada. Tell us about your business — we reply within 1 business day.",alternates:{canonical:"/contact"}};
 export default function Contact(){return <><SiteHeader active="contact"/><main>
 <PageHero badge="Contact" icon="bx-envelope" lead="Tell us about your business and what you need. We will reply within 1 business day with next steps and a quote." title={<>Get your <span className="text-primary">free quote</span></>}/>
 <section className="container py-5"><div className="row g-5"><div className="col-lg-4">

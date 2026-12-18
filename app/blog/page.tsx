@@ -4,10 +4,10 @@ import SiteFooter from "../components/SiteFooter";
 import { posts, formatDate } from "../lib/posts";
 
 export const metadata: Metadata = {
-  title: "Edmonton Small Business Website Advice",
+  title: "Small Business Website Advice for Local Businesses in Canada",
   alternates: { canonical: "/blog" },
   description:
-    "Practical advice for Edmonton local businesses on websites, Google, and getting more customers online — from the Webstride Studios team.",
+    "Practical advice for local businesses across Canada on websites, Google, and getting more customers online — from the Webstride Studios team.",
 };
 
 export default function BlogIndex() {
@@ -22,7 +22,7 @@ export default function BlogIndex() {
               The Webstride blog
             </span>
             <h1 className="display-5 fw-bold mb-3">
-              Straightforward advice for <span className="text-primary">Edmonton local businesses</span>
+              Straightforward advice for <span className="text-primary">local businesses across Canada</span>
             </h1>
             <p className="fs-lg text-body-secondary mb-0 blog-hero-lead">
               Websites, Google, pricing, and getting found by nearby customers — explained
