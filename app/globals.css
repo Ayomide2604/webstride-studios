@@ -60,6 +60,152 @@
   border-bottom-color: rgba(165, 161, 255, .22);
   box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .45);
 }
+
+
+/* --- Framer Motion animations preview: calm, premium micro-interactions --- */
+
+/* Header gains a soft shadow once the page scrolls (SiteHeader toggles the class). */
+.header {
+  transition: box-shadow 0.3s ease, background-color 0.3s ease;
+}
+.header.header-scrolled {
+  box-shadow: 0 12px 32px rgba(20, 16, 60, 0.14) !important;
+}
+
+/* Nav links: purple underline that grows from the left. */
+.header .nav-link {
+  position: relative;
+}
+.header .nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.35rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #7570f5;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
+}
+.header .nav-link:hover::after,
+.header .nav-link:focus-visible::after,
+.header .nav-link.active::after {
+  transform: scaleX(1);
+}
+
+/* Buttons: gentle lift and purple glow on hover. */
+.btn-primary,
+.btn-outline-primary {
+  transition: transform 0.25s ease, box-shadow 0.25s ease,
+    background-color 0.25s ease, color 0.25s ease;
+}
+.btn-primary:hover,
+.btn-primary:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(117, 112, 245, 0.38);
+}
+.btn-outline-primary:hover,
+.btn-outline-primary:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(117, 112, 245, 0.22);
+}
+.btn-primary:active,
+.btn-outline-primary:active {
+  transform: translateY(0);
+}
+
+/* Hero image: soft brand glow behind the floating visual. */
+.hero-img-wrap {
+  position: relative;
+}
+.hero-img-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 8% 4%;
+  border-radius: 2rem;
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(117, 112, 245, 0.35),
+    rgba(117, 112, 245, 0) 70%
+  );
+  filter: blur(28px);
+  z-index: 0;
+  pointer-events: none;
+}
+.hero-img {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 30px 80px rgba(117, 112, 245, 0.28);
+}
+
+/* CTA band: slow gradient drift. */
+.cta-band {
+  background-size: 180% 180% !important;
+  animation: cta-drift 14s ease-in-out infinite alternate;
+}
+@keyframes cta-drift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* Animated FAQ accordion (FaqAccordion component). */
+.faq-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.faq-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: rgba(117, 112, 245, 0.12);
+  color: #7570f5;
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.3s ease;
+}
+.faq-icon.is-open {
+  transform: rotate(45deg);
+}
+
+/* Respect reduced-motion preferences everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-primary:hover,
+  .btn-outline-primary:hover {
+    transform: none;
+  }
+  .cta-band {
+    animation: none;
+  }
+}
 .header .navbar-brand { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; }
 .header .navbar-nav .nav-link { padding-top: .65rem; padding-bottom: .65rem; }
 /* Anchors clear the fixed header */
