@@ -15,10 +15,10 @@ export default function FaqAccordion({ items }: { items: FaqItem[] }) {
       {items.map((item, index) => {
         const open = openIndex === index;
         return (
-          <div className="faq-item" key={item.q}>
+          <div className="card border-0 shadow-sm mb-3 faq-item" key={item.q}>
             <button
               type="button"
-              className="faq-button"
+              className="faq-button card-body p-4 fw-bold" style={{ padding: "1.5rem" }}
               aria-expanded={open}
               onClick={() => setOpenIndex(open ? null : index)}
             >
@@ -46,7 +46,7 @@ export default function FaqAccordion({ items }: { items: FaqItem[] }) {
                   }}
                   style={{ overflow: "hidden" }}
                 >
-                  <p>{item.a}</p>
+                  <div className="px-4 pb-4 text-body-secondary">{item.a}</div>
                 </motion.div>
               )}
             </AnimatePresence>
